@@ -1,5 +1,11 @@
 # Modifiche
 
+## 1.1.0 – 2027-01-01
+
+- Ogni nome, tranne il titolo, si può inclinare e curvare con i cursori «Inclinazione» e «Curvatura». Il risultato si vede mentre li si muove; «Forma originale» torna al disegno del programma.
+- Un nome su due righe, come quello di alcuni boschi, passa su una riga quando si inclina o si curva.
+- Nel formato, le modifiche hanno i campi facoltativi `angolo` e `curva`; `versioneFormato` resta 2 e le versioni precedenti li conservano. Geografia e disegni delle mappe esistenti non cambiano.
+
 ## 1.0.1 – 2027-01-01
 
 - Le mappe si creano e si ridisegnano più in fretta, soprattutto cambiando stile e nello stile fantascientifico. Geografia e disegni sono identici a quelli della 1.0.0.

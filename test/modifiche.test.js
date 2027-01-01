@@ -109,3 +109,49 @@ test('il nome proposto è nuovo', () => {
   const noti = t.citta.map(c => c.nome);
   for (let k = 0; k < 50; k++) assert.ok(!noti.includes(Terreno.inventaNome(noti, k)));
 });
+
+/* ---------- forma dei nomi ---------- */
+
+test('forma: ogni nome si inclina e si curva attorno al suo centro, senza muovere gli altri', () => {
+  for (const [forma, stile] of [['costa', 'tolkien'], ['planisfero', 'antica'], ['interno', 'futura']]) {
+    const t = Terreno.crea({seme: 'orbis', forma}), d = Disegno.disegna(t, stile), prima = posti(d);
+    for (const tipo of Terreno.TIPI) {
+      const e = d.elementi.find(e => e.tipo === tipo && e.centro);
+      if (!e) continue;
+      const u = Disegno.disegna(Terreno.applica(t, {[e.chiave]: {angolo: -30, curva: 20}}), stile), n = u.elementi.find(x => x.chiave === e.chiave);
+      assert.deepEqual([Math.round(n.forma.angolo), Math.round(n.forma.curva), n.forma.dritta], [-30, 20, e.forma.dritta], `${forma} ${tipo}`);
+      assert.ok(Math.hypot(n.centro[0] - e.centro[0], n.centro[1] - e.centro[1]) < .01);
+      assert.deepEqual([...posti(u)].filter(([k, v]) => k !== e.chiave && prima.get(k) !== v), []);
+      assert.ok(u.svg.includes(`d="${Disegno.linea(n.centro, n.forma)}"`));
+      assert.doesNotMatch(u.svg, /NaN|undefined|Infinity/);
+    }
+  }
+});
+
+test('forma: una misura mancante resta quella del disegno, e con zero il nome è dritto', () => {
+  const mare = disegna({}).elementi.find(e => e.tipo === 'mari' && e.centro), di = m => disegna({[mare.chiave]: m}).elementi.find(e => e.chiave === mare.chiave).forma;
+  assert.ok(!mare.forma.dritta && Math.abs(mare.forma.curva - 5) < .5 && Math.abs(mare.forma.angolo) < .01);
+  assert.ok(Math.abs(di({angolo: 25}).curva - mare.forma.curva) < .01);
+  assert.ok(Math.abs(di({curva: -10}).angolo - mare.forma.angolo) < .01);
+  assert.ok(Math.abs(di({angolo: 0, curva: 0}).curva) < .01);
+  assert.equal(disegna({[citta.chiave]: {angolo: 0, curva: 0}}).svg, disegna({}).svg);
+});
+
+test('forma: si combina con nome e posto, anche per città spostate o aggiunte', () => {
+  const e = disegna({[citta.chiave]: {nome: 'Porto Lunghissimo', punto: [500, 300], scritta: [10, -20], angolo: 45}}).elementi.find(e => e.chiave === citta.chiave);
+  assert.deepEqual([e.centro.map(Math.round), Math.round(e.forma.angolo)], [[510, 280], 45]);
+  const a = disegna({'citta/#x': {nome: 'Nuova', punto: [500, 300], curva: 30}}).elementi.find(e => e.aggiunta);
+  assert.equal(Math.round(a.forma.curva), 30);
+});
+
+test('forma: un nome su due righe passa su una riga, intero', () => {
+  let visto = 0;
+  for (const seme of ['orbis', 'a', 'b', 'c']) {
+    const t = Terreno.crea({seme}), righe = Disegno.disegna(t, 'tolkien').svg.match(/data-k="(boschi[^"]*)"[^>]*><tspan[^>]*>[^<]*<\/tspan><tspan/);
+    if (!righe) continue;
+    visto++;
+    const s = Disegno.disegna(Terreno.applica(t, {[righe[1]]: {angolo: 20}}), 'tolkien').svg;
+    assert.ok(s.includes(`text-anchor="middle">${righe[1].slice(7)}</textPath>`));
+  }
+  assert.ok(visto);
+});

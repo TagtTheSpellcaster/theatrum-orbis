@@ -2,7 +2,7 @@
 import {VERSIONE, T} from './testi.js';
 import {Terreno} from './terreno.js';
 import {Disegno} from './disegno.js';
-import {nuovaMappa, conScelte, conModifica, conCitta, senzaCitta, senzaNomi, cambiaGeografia, leggiMappa, scriviMappa, nomeFile, semeACaso, Storia, SEME_MASSIMO, NOME_MASSIMO} from './dati.js';
+import {nuovaMappa, conScelte, conModifica, conCitta, senzaCitta, senzaNomi, cambiaGeografia, leggiMappa, scriviMappa, nomeFile, semeACaso, Storia, SEME_MASSIMO, NOME_MASSIMO, ANGOLO_MASSIMO, CURVA_MASSIMA} from './dati.js';
 import {adatta, limita, ingrandisci, sposta} from './vista.js';
 
 /** Crea un elemento; i figli di testo restano testo. */
@@ -295,6 +295,17 @@ function sceltaImportanza(e) {
   return h('label', {}, T.citta.importanza, s);
 }
 
+/** Un cursore per `angolo` o `curva`: muovendolo si vede subito la scritta, lasciandolo la modifica entra nella mappa. */
+function sceltaForma(e, campo, limite) {
+  const ora = Math.max(-limite, Math.min(limite, Math.round(e.forma[campo]))) || 0, valore = h('span', {'aria-hidden': 'true'});
+  const mostra = v => { valore.textContent = T.forme.misura[campo](v); barra.setAttribute('aria-valuetext', valore.textContent); };
+  const barra = h('input', {id: campo, type: 'range', min: -limite, max: limite, oninput: () => { mostra(barra.value); provaForma({[campo]: +barra.value}); },
+    onchange: () => { fissaSpostamento(); const v = +barra.value; modifica({[campo]: v || !e.forma.dritta ? v : null}); }});
+  barra.value = ora;
+  mostra(ora);
+  return h('label', {}, h('span', {class: 'riga'}, T.forme[campo], valore), barra);
+}
+
 function mostraPannello() {
   const e = elemento(), tutti = disegno?.elementi ?? [], m = storia.attuale.modifiche, fatte = Object.keys(m).length, note = new Set(tutti.map(x => x.chiave));
   const ordine = new Intl.Collator('it');
@@ -340,18 +351,20 @@ function mostraPannello() {
       return h('label', {class: 'spunta'}, r, t);
     })),
     e.punto && sceltaImportanza(e),
+    e.forma && [sceltaForma(e, 'angolo', ANGOLO_MASSIMO), sceltaForma(e, 'curva', CURVA_MASSIMA)],
     visibile && h('p', {class: 'mut'}, T.spostaAiuto),
     h('div', {class: 'fila'}, sue.nome !== undefined && !e.aggiunta && bottone(T.ripristinaNome, () => { fissaSpostamento(); modifica({nome: null}); }),
       e.aggiunta ? sue.scritta && bottone(T.citta.nomeVicino, () => { annullaSpostamento(); modifica({scritta: null}); })
         : (sue.punto || sue.scritta) && bottone(T.ripristinaPosto, () => { annullaSpostamento(); modifica({punto: null, scritta: null}); }),
+      (sue.angolo !== undefined || sue.curva !== undefined) && bottone(T.forme.originale, () => { fissaSpostamento(); modifica({angolo: null, curva: null}); }),
       e.nome.trim() && bottone(T.elimina.nome, () => eliminaNomi([e])),
       e.punto && bottone(T.citta.togli, togliCitta)),
   ].flat().filter(Boolean);
-  const sceglieva = document.activeElement?.id === 'importanza';
+  const sceglieva = dettagli.contains(document.activeElement) && document.activeElement.id;
   if (dettagli.firstChild !== campo) dettagli.replaceChildren(campo);
   while (campo.nextSibling) campo.nextSibling.remove();
   dettagli.append(...parti);
-  if (sceglieva) document.getElementById('importanza')?.focus();
+  if (sceglieva) document.getElementById(sceglieva)?.focus();
 }
 
 /* L'elemento scelto sta in un secondo SVG sopra la mappa: mentre si sposta, la mappa non si ridisegna. */
@@ -377,6 +390,21 @@ function mostraScelta() {
   }
   strato.append(g);
   foglio.append(strato);
+}
+
+/** Mostra la scritta scelta con un'altra forma, senza ridisegnare la mappa. */
+function provaForma(cambi) {
+  const e = elemento(), testo = e && segni(e.chiave).find(x => x.localName === 'text');
+  if (!strato || !testo || !e.forma) return;
+  const nodo = (nome, attributi) => { const x = document.createElementNS(SVG, nome); for (const [k, v] of Object.entries(attributi)) x.setAttribute(k, v); return x; };
+  const g = nodo('g', {}), copia = testo.cloneNode(false), linea = nodo('textPath', {href: '#via-prova', startOffset: '50%', 'text-anchor': 'middle'});
+  for (const k of ['data-k', 'x', 'y', 'text-anchor']) copia.removeAttribute(k);
+  copia.classList.remove('via');
+  linea.textContent = [...testo.querySelectorAll('tspan')].map(x => x.textContent).join(' ') || testo.textContent;
+  copia.append(linea);
+  g.append(nodo('path', {id: 'via-prova', fill: 'none', d: Disegno.linea(e.centro, {...e.forma, ...cambi})}), copia);
+  strato.replaceChildren(g);
+  for (const x of segni(e.chiave)) x.classList.toggle('via', x === testo);
 }
 
 const arrotonda = p => p.map(v => Math.round(v * 10) / 10);

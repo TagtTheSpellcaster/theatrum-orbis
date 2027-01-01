@@ -65,6 +65,7 @@ Le app dello stesso account condividono l'origine `*.github.io`, quindi anche lo
 | 0.7 | Correzioni dalle verifiche: Firefox, telefono, tastiera, contrasto |
 | 0.8 | Nomi eliminabili con Canc, clic destro e dall'elenco |
 | 1.0 | Prima versione definitiva; da qui la geografia non cambia più senza un nuovo `MOTORE` |
+| 1.1 | Inclinazione e curvatura dei nomi |
 | Poi | Lettura delle schede di Orbis Fictus e assegnazione ai luoghi; integrazione in Orbis Fictus (modifica da fare in quel repository) |
 
 Fuori dal piano finché l'autore non lo chiede: mappe costruite attorno alle schede, mappe regionali ricavate dal planisfero, altre proiezioni, simulazioni climatiche, funzioni di IA.

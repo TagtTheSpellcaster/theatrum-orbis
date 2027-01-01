@@ -96,3 +96,8 @@ test('nomi eliminati: resta il posto, e si rimettono', () => {
   assert.deepEqual(leggiMappa(scriviMappa(b)).mappa, b);
   assert.deepEqual(conModifica(b, 'mari/C', {nome: null}).modifiche, {'citta/A': {punto: [1, 2], nome: ''}});
 });
+
+test('forma dei nomi: fuori dai limiti si scarta', () => {
+  const {mappa, corretti} = leggiMappa(JSON.stringify(nuovaMappa({modifiche: {'mari/A': {angolo: 90, curva: -50}, 'mari/B': {angolo: 91, curva: 12.5}, 'mari/C': {curva: '3'}}})));
+  assert.deepEqual([mappa.modifiche, corretti], [{'mari/A': {angolo: 90, curva: -50}, 'mari/B': {curva: 12.5}}, ['modifiche']]);
+});

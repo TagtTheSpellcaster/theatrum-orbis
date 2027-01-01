@@ -50,7 +50,11 @@ I tipi sono `titolo`, `continenti`, `stati`, `citta`, `mari`, `catene`, `boschi`
 | `punto` | `[x, y]` | Nuovo posto di una città |
 | `scritta` | `[x, y]` | Centro della linea di base del nome. Per le città è la distanza dalla città, per gli altri un punto della mappa |
 | `rango` | `0`, `1`, `2` | Importanza di una città: grande, media, piccola. Nel planisfero `2` vale `1` |
+| `angolo` | numero da -90 a 90 | Inclinazione del nome in gradi, positiva in senso orario |
+| `curva` | numero da -50 a 50 | Altezza dell'arco in centesimi della sua corda, cioè della distanza fra i capi della linea di base. Positiva: arco verso l'alto |
 | `tolta` | `true` | La città non compare sulla mappa. Le altre sue modifiche si conservano |
+
+`angolo` e `curva` (app dalla 1.1) lasciano fermo il centro del nome. Se ne manca uno vale quello del disegno; con entrambi a 0 il nome è dritto. Non valgono per il titolo.
 
 ### Città aggiunte
 

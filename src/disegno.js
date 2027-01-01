@@ -4,7 +4,7 @@ import {Terreno} from './terreno.js';
 import {Futuro} from './futuro.js';
 
 export const Disegno = (() => {
-  const T = Terreno, {sin, cos, hypot, quad} = Calcolo;
+  const T = Terreno, {sin, cos, asin, hypot, quad} = Calcolo;
   const STILI = {
     tolkien: {
       nome: 'Tolkien', carta: '#f3ead2', mare: '#f3ead2', monte: '#f6eed9', inchiostro: '#221d18', rosso: '#a3271b', strada: '#a3271b',
@@ -16,6 +16,7 @@ export const Disegno = (() => {
     },
     futura: Futuro.STILE,
   };
+  const RAD = Math.PI / 180;
   const TINTE = ['#c8553d', '#6f8f4e', '#d9a129', '#5b7f93', '#9a5f86'];
   const n1 = x => (Math.round(x * 10) / 10).toString();
   // i caratteri che XML non ammette renderebbero illeggibile tutto il disegno
@@ -165,6 +166,27 @@ export const Disegno = (() => {
     }
     const w = lungo(testo);
     return {...s, testo, w, x: s.x + (s.allinea === 'fine' ? s.w - w : s.allinea === 'inizio' ? 0 : (s.w - w) / 2)};
+  }
+
+  /* La forma di una scritta: `angolo` in gradi, positivo in senso orario; `curva` è l'altezza dell'arco in centesimi della corda,
+     positiva verso l'alto; `corda` è la distanza fra i capi della linea di base. */
+  function formaDi(s) {
+    if (!s.g) return {angolo: 0, curva: 0, corda: larghezza(s.testo, s.corpo, s.spazio) * 1.12 + s.corpo}; // un po' di agio: un testo più lungo della sua linea si taglia
+    const a = s.g[0], b = centroScritta(s), c = s.g.at(-1), corda = hypot(c[0] - a[0], c[1] - a[1]) || 1, dx = (c[0] - a[0]) / corda, dy = Math.max(-1, Math.min(1, (c[1] - a[1]) / corda)), gradi = asin(dy) / RAD;
+    return {angolo: dx < 0 ? (dy < 0 ? -180 : 180) - gradi : gradi, curva: ((b[0] - (a[0] + c[0]) / 2) * dy - (b[1] - (a[1] + c[1]) / 2) * dx) / corda * 100, corda};
+  }
+  /** Inizio, mezzo e fine della linea di base con quel centro e quella forma. */
+  function capi([x, y], {angolo, curva, corda}) {
+    const dx = cos(angolo * RAD), dy = sin(angolo * RAD), m = corda / 2, h = corda * curva / 100, X = x - dy * h, Y = y + dx * h;
+    return [[X - dx * m, Y - dy * m], [x, y], [X + dx * m, Y + dy * m]];
+  }
+  const tracciato = (a, b, c) => `M${n1(a[0])} ${n1(a[1])}Q${n1(2 * b[0] - (a[0] + c[0]) / 2)} ${n1(2 * b[1] - (a[1] + c[1]) / 2)} ${n1(c[0])} ${n1(c[1])}`;
+
+  /** Inclina e curva una scritta attorno al suo centro. Ciò che la modifica non dice resta com'era. */
+  function piega(s, {angolo, curva} = {}) {
+    if (angolo === undefined && curva === undefined) return s;
+    const f = formaDi(s), nuova = {...f, angolo: angolo ?? f.angolo, curva: curva ?? f.curva};
+    return !s.g && !nuova.angolo && !nuova.curva ? s : {...s, righe: null, dritta: !s.g, g: arco(...capi(centroScritta(s), nuova))};
   }
 
   /** Cerca il posto migliore attorno a una città; null se non c'è. */
@@ -355,6 +377,7 @@ export const Disegno = (() => {
       if (!di && !dove) continue;
       let s = di && di.rango === e.rango ? di : scrittaLibera(e, t, antica);
       if (testo !== s.testo) s = rinomina(s, testo);
+      s = piega(s, e.modifica);
       if (dove) s = porta(s, e.tipo === 'citta' ? [e.x + dove[0], e.y + dove[1]] : dove);
       scritte.push(s);
       posti.occupa(areaScritta(s, posti));
@@ -363,14 +386,14 @@ export const Disegno = (() => {
     for (const c of cerca) {
       // una città spostata a mano tiene il suo nome anche dove non c'è spazio
       const s = scriviCitta(c, posti, antica, t.mondo) ?? (c.spostata ? scrittaLibera(c, t, antica) : null);
-      if (s) scritte.push(s.x || s.y ? s : porta(s, [c.x + 11 + s.w / 2, c.y + 4]));
+      if (s) scritte.push(piega(s.x || s.y ? s : porta(s, [c.x + 11 + s.w / 2, c.y + 4]), c.modifica));
     }
     return scritte;
   }
 
   /* ---------- planisfero ---------- */
 
-  const W0 = 1200, RAD = Math.PI / 180, O = T.Ovale;
+  const W0 = 1200, O = T.Ovale;
   const ovale = d => `M${O.cx - O.B} ${O.cy - O.B - d}H${O.cx + O.B}a${O.B + d} ${O.B + d} 0 0 1 0 ${2 * (O.B + d)}H${O.cx - O.B}a${O.B + d} ${O.B + d} 0 0 1 0 ${-2 * (O.B + d)}Z`;
   const parallelo = lat => { const a = O.punto(lat * RAD, -Math.PI), b = O.punto(lat * RAD, Math.PI); return `M${n1(a[0])} ${n1(a[1])}H${n1(b[0])}`; };
 
@@ -474,7 +497,7 @@ export const Disegno = (() => {
 
   /* ---------- mappa ---------- */
 
-  /** Disegna `t`, che può venire da Terreno.applica. `elementi` descrive ciò che ha un nome e dove si trova. */
+  /** Disegna `t`, che può venire da Terreno.applica. `elementi` descrive ciò che ha un nome, dove si trova e la forma della scritta. */
   function disegna(t, stile, opzioni = {}) {
     const st = STILI[stile], antica = stile === 'antica', {W, H, P, N, px, py, cella} = t, r = T.creaCaso(`${t.seme}/${stile}`);
     const nomi = opzioni.nomi !== false, mano = (x, y) => T.creaCaso(`${stile}/${n1(x)}/${n1(y)}`); // ogni figura ha il suo tratto, che non cambia se cambiano le altre
@@ -490,17 +513,17 @@ export const Disegno = (() => {
       const attributi = `${s.chiave ? `data-k="${esc(s.chiave)}" ` : ''}font-size="${s.corpo}" ${alone} stroke-width="${n1(2 + s.corpo * .09)}"${s.spazio ? ` letter-spacing="${n1(s.spazio)}"` : ''}${rosso ? ` fill="${st.rosso}"` : s.tipo === 'fiumi' && antica ? ' fill="#3f5a66"' : ''}${dritto ? '' : ' font-style="italic"'}${s.rango === 0 ? ' font-weight="bold"' : ''}`;
       if (s.righe) return `<text ${attributi} text-anchor="middle">${s.righe.map((riga, i) => `<tspan x="${n1(s.x)}" y="${n1(s.y + i * s.corpo * 1.05)}">${esc(riga)}</tspan>`).join('')}</text>`;
       if (!s.g) return `<text x="${n1(s.x)}" y="${n1(s.y)}" ${attributi}>${esc(s.testo)}</text>`;
-      const id = `via-${stile}-${n}`, a = s.g[0], b = centroScritta(s), c = s.g.at(-1);
-      defs.push(`<path id="${id}" d="M${n1(a[0])} ${n1(a[1])}Q${n1(2 * b[0] - (a[0] + c[0]) / 2)} ${n1(2 * b[1] - (a[1] + c[1]) / 2)} ${n1(c[0])} ${n1(c[1])}"/>`);
+      const id = `via-${stile}-${n}`;
+      defs.push(`<path id="${id}" d="${tracciato(s.g[0], centroScritta(s), s.g.at(-1))}"/>`);
       return `<text ${attributi}><textPath href="#${id}" startOffset="50%" text-anchor="middle">${esc(s.testo)}</textPath></text>`;
     });
     const poste = new Map(scritte.filter(s => s.chiave).map(s => [s.chiave, s]));
     const elementi = T.TIPI.flatMap(tipo => t[tipo]).filter(e => e.chiave).map(e => {
-      const i = e.tipo === 'citta' ? e.i : -1;
-      return {chiave: e.chiave, tipo: e.tipo, nome: e.nome, originale: e.originale, centro: poste.has(e.chiave) ? centroScritta(poste.get(e.chiave)) : null, vicino: vicino(e, t), rango: e.rango, aggiunta: e.aggiunta === true,
+      const i = e.tipo === 'citta' ? e.i : -1, s = poste.get(e.chiave);
+      return {chiave: e.chiave, tipo: e.tipo, nome: e.nome, originale: e.originale, centro: s ? centroScritta(s) : null, forma: s ? {...formaDi(s), dritta: s.dritta ?? !s.g} : null, vicino: vicino(e, t), rango: e.rango, aggiunta: e.aggiunta === true,
         punto: i < 0 ? null : [e.x, e.y], avviso: i < 0 ? null : !t.terra(i) ? 'mare' : t.lago[i] ? 'lago' : null};
     });
-    elementi.unshift({chiave: `titolo/${t.titoloOriginale}`, tipo: 'titolo', nome: t.titolo, originale: t.titoloOriginale, centro: null, vicino: null, punto: null, avviso: null});
+    elementi.unshift({chiave: `titolo/${t.titoloOriginale}`, tipo: 'titolo', nome: t.titolo, originale: t.titoloOriginale, centro: null, forma: null, vicino: null, punto: null, avviso: null});
 
     const esito = {elementi, senzaPosto: nomi ? elementi.filter(e => e.vicino && e.nome.trim() && !e.centro).map(e => e.nome) : [], scritte: scritte.length};
     if (stile === 'futura') return {svg: disegnaFuturo(t, st, terra, testi, defs), ...esito, monti: 0, figure: 0};
@@ -625,5 +648,5 @@ export const Disegno = (() => {
     return {svg, ...esito, monti: monti.length, figure: figure.length};
   }
 
-  return {disegna, STILI};
+  return {disegna, STILI, /** La linea di base di una scritta, per mostrarla mentre cambia forma. */ linea: (centro, forma) => tracciato(...capi(centro, forma))};
 })();

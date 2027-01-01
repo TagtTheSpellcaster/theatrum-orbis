@@ -17,7 +17,7 @@ export const cambiaGeografia = (mappa, scelte) => ['seme', 'forma', 'montagne', 
 /** Applica delle scelte. Con un'altra geografia le modifiche a mano non hanno più oggetto, e il motore è quello attuale. */
 export const conScelte = (mappa, scelte) => ({...mappa, ...scelte, ...(cambiaGeografia(mappa, scelte) && {motore: MOTORE, modifiche: {}})});
 
-/** Cambia nome, `punto` o `scritta` di un elemento; null toglie la modifica e ripristina l'originale. */
+/** Cambia nome, `punto`, `scritta` o forma (`angolo`, `curva`) di un elemento; null toglie la modifica e ripristina l'originale. */
 export function conModifica(mappa, chiave, cambi) {
   const modifiche = {...mappa.modifiche}, resto = Object.entries({...modifiche[chiave], ...cambi}).filter(([, v]) => v !== null);
   delete modifiche[chiave];
@@ -42,7 +42,10 @@ export const senzaNomi = (mappa, chiavi) => chiavi.reduce((m, k) => conModifica(
 
 const oggetto = v => v !== null && typeof v === 'object' && !Array.isArray(v);
 const coppia = v => Array.isArray(v) && v.length === 2 && v.every(n => Number.isFinite(n) && Math.abs(n) < 5000);
-const REGOLE_MODIFICA = {nome: v => typeof v === 'string' && v.length <= NOME_MASSIMO, punto: coppia, scritta: coppia, rango: v => [0, 1, 2].includes(v), tolta: v => v === true};
+/** Limiti di `angolo`, in gradi, e di `curva`, in centesimi della lunghezza. */
+export const ANGOLO_MASSIMO = 90, CURVA_MASSIMA = 50;
+const entro = limite => v => Number.isFinite(v) && Math.abs(v) <= limite;
+const REGOLE_MODIFICA = {nome: v => typeof v === 'string' && v.length <= NOME_MASSIMO, punto: coppia, scritta: coppia, rango: v => [0, 1, 2].includes(v), tolta: v => v === true, angolo: entro(ANGOLO_MASSIMO), curva: entro(CURVA_MASSIMA)};
 /** Tiene le modifiche leggibili e quelle con campi sconosciuti; `intere` è falso se ne ha scartata qualche parte. */
 function leggiModifiche(dati) {
   if (dati === undefined) return {modifiche: {}, intere: true};
