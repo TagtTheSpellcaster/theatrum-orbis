@@ -33,6 +33,7 @@ export const T = {
   ingrandisci: 'Ingrandisci', rimpicciolisci: 'Rimpicciolisci', intera: 'Mappa intera',
   disegno: 'Disegno la mappa…',
   pronta: titolo => `Mappa di ${titolo} pronta.`,
+  aggiornata: nome => `${nome}: modifica fatta.`, mappaAggiornata: 'Mappa aggiornata.',
   nonDisegnata: 'Questa mappa non si può disegnare. Annulla l’ultima modifica o cambia seme.',
   senzaPosto: 'Nomi senza posto sulla mappa',
   statoFile: {mai: 'Non salvata su file', si: nome => `Salvata in ${nome}`, no: nome => `Modificata dopo ${nome}`, scaricata: nome => `Scaricata come ${nome}`},

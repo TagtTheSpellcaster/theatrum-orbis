@@ -75,7 +75,7 @@ export const Futuro = (() => {
     for (const [q, o] of [[.14, .5], [.28, .6], [.42, .7], [.56, .8], [.7, .95]]) curva(i => cresta(i) - q, '#a9eefc', .6, o, .07);
     const selva = sagoma(Float32Array.from({length: N}, (_, i) => t.bosco[i] && !t.lago[i] ? .5 : -.5), 1), palude = sagoma(Float32Array.from({length: N}, (_, i) => t.palude[i] ? .5 : -.5), 1);
     sotto.push(`<path d="${selva}" fill="${st.bosco}" fill-opacity=".1" stroke="${st.bosco}" stroke-opacity=".5" stroke-width=".6"/><path d="${selva}" fill="url(#boschi-futura)" fill-opacity=".75"/><path d="${palude}" fill="url(#paludi-futura)" fill-opacity=".7"/>`);
-    if (mondo) { const g = sagoma(t.ghiacci, 0); sotto.push(`<path d="${g}" fill="${st.gelo}" fill-opacity=".5" stroke="${st.gelo}" stroke-width=".8" stroke-opacity=".8"/>`); }
+    if (mondo) { const g = sagoma(t.ghiacci, 0); sotto.push(`<path d="${g}" fill="${st.gelo}" fill-opacity=".36" stroke="${st.gelo}" stroke-width=".8" stroke-opacity=".8"/>`); }
     sotto.push(`<path d="${corsi(3)}" fill="#37b6e0"/>`);
     for (const {d} of confini) sotto.push(`<path d="${d}" fill="none" stroke="${st.rosso}" stroke-width=".9" stroke-opacity=".6" stroke-dasharray="7 2.5 1.5 2.5"/>`);
     sotto.push('</g>');

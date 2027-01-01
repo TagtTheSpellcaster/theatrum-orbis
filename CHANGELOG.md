@@ -1,5 +1,15 @@
 # Modifiche
 
+## 0.7.0 – 2027-01-01
+
+Verifiche in Firefox, da sola tastiera e sui contrasti, con queste correzioni:
+
+- I cursori di monti, boschi e acqua hanno un'etichetta leggibile dai lettori di schermo.
+- Da tastiera non si perde più il segno quando il pulsante premuto sparisce o si disattiva.
+- I lettori di schermo annunciano quale elemento è cambiato, e se una città finisce in mare o in un lago.
+- Nel tema scuro si legge bene il testo selezionato mentre si scrive un nome sulla mappa.
+- Più contrasto per il riquadro dell'elemento scelto e per i nomi sui ghiacci nello stile fantascientifico.
+
 ## 0.6.0 – 2027-01-01
 
 - Nuovo stile «Fantascientifica»: coste luminose, curve di livello e di profondità, griglia con coordinate, dati misurati sulla mappa.

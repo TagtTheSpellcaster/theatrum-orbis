@@ -45,12 +45,13 @@ main{flex:1;min-height:0;display:grid;grid-template-columns:240px minmax(0,1fr);
 #riquadro.posa,#riquadro.posa [data-k]{cursor:crosshair}
 #guida{pointer-events:none;width:max-content;font-size:13px}
 #foglio .via{visibility:hidden}
-#scrittura{position:absolute;z-index:1;padding:2px 8px;text-align:center;background:#faf4e2;color:#221d18;border:2px solid #2b62b8;user-select:text;font-family:'Palatino Linotype','Book Antiqua',Palatino,'URW Palladio L',serif}
+#scrittura{position:absolute;z-index:1;padding:2px 8px;text-align:center;background:#faf4e2;color:#221d18;border:2px solid #1f4f9e;user-select:text;font-family:'Palatino Linotype','Book Antiqua',Palatino,'URW Palladio L',serif}
 #riquadro[data-stile=futura] #scrittura{background:#06121d;color:#d5f1fb;border-color:#ffb653;font-family:Bahnschrift,'DIN Alternate','Segoe UI',system-ui,sans-serif}
 #scrittura::placeholder{color:#625f58}
+#scrittura::selection{background:#1f4f9e;color:#fff}
 #riquadro[data-stile=futura] #scrittura::placeholder{color:#8fb3c2}
 #scelta{pointer-events:none;overflow:visible;will-change:transform}
-#scelta rect{fill:#2b62b81f;stroke:#2b62b8;stroke-width:2px;vector-effect:non-scaling-stroke}
+#scelta rect{fill:#1f4f9e1f;stroke:#1f4f9e;stroke-width:2px;vector-effect:non-scaling-stroke}
 #scelta.futura rect{fill:#ffffff1f;stroke:#fff}
 .colonna{display:flex;flex-direction:column;gap:10px}
 .colonna p,#comandi .colonna p{margin:0}

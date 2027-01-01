@@ -75,7 +75,7 @@ const stili = Object.entries(T.stili).map(([k, n]) => {
 const seme = h('input', {maxlength: SEME_MASSIMO, autocomplete: 'off', spellcheck: 'false', 'aria-describedby': 'aiuto-seme',
   onchange: () => cambia({seme: seme.value}), onkeydown: e => { if (e.key === 'Enter') cambia({seme: seme.value}); }});
 const cursore = campo => {
-  const valore = h('output', {}), barra = h('input', {type: 'range', min: 0, max: 10, oninput: () => { valore.textContent = barra.value; }, onchange: () => cambia({[campo]: +barra.value})});
+  const valore = h('span', {'aria-hidden': 'true'}), barra = h('input', {type: 'range', min: 0, max: 10, oninput: () => { valore.textContent = barra.value; }, onchange: () => cambia({[campo]: +barra.value})});
   return {mostra: v => { barra.value = v; valore.textContent = v; }, riga: h('label', {}, h('span', {class: 'riga'}, T[campo], valore), barra)};
 };
 const montagne = cursore('montagne'), foreste = cursore('foreste'), acqua = cursore('acqua');
@@ -87,6 +87,14 @@ const bottoneTema = bottone('', cambiaTema);
 const esporta = [bottone(T.svg, esportaSVG), bottone(T.png, esportaPNG)];
 const salvato = h('span', {id: 'salvato', class: 'mut'});
 const annunci = h('p', {role: 'status', class: 'nascosto'});
+
+/** Svuota prima la riga: un testo uguale al precedente altrimenti non verrebbe letto. */
+let attesaAnnuncio = 0;
+function annuncia(testo) {
+  clearTimeout(attesaAnnuncio);
+  annunci.textContent = '';
+  attesaAnnuncio = setTimeout(() => { annunci.textContent = testo; }, 60);
+}
 
 const foglio = h('div', {id: 'foglio'});
 const attesa = h('p', {id: 'attesa', hidden: true}, T.disegno);
@@ -121,7 +129,7 @@ function scegli(chiave, parte) {
   const e = elemento();
   if (e) {
     if (!e.punto) scelto.parte = 'scritta'; else if (parte !== 'scritta' || !e.centro) scelto.parte = 'punto';
-    annunci.textContent = T.scelta(e.nome.trim() || e.originale.trim() || T.senzaNome);
+    annuncia(T.scelta(e.nome.trim() || e.originale.trim() || T.senzaNome));
   }
   mostraPannello();
   mostraScelta();
@@ -148,7 +156,7 @@ function confermaNome() { rinominaScelto(nome.value); }
 let inPosa = false; // il prossimo clic sulla mappa aggiunge una città
 function posa(si) {
   inPosa = si;
-  if (si) { scegli(null); annunci.textContent = T.citta.guida; }
+  if (si) { scegli(null); annuncia(T.citta.guida); }
   guida.hidden = !si;
   riquadro.classList.toggle('posa', si);
   bottoneCitta.textContent = si ? T.citta.rinuncia : T.citta.aggiungi;
@@ -171,7 +179,7 @@ function togliCitta() {
   if (!e?.punto) return;
   annullaSpostamento();
   scelto = null;
-  if (storia.cambia(senzaCitta(storia.attuale, e.chiave))) aggiorna().then(() => { annunci.textContent = T.citta.tolta(e.nome.trim() || T.senzaNome); });
+  if (storia.cambia(senzaCitta(storia.attuale, e.chiave))) aggiorna().then(() => annuncia(T.citta.tolta(e.nome.trim() || T.senzaNome)));
   riquadro.focus({preventScroll: true});
 }
 
@@ -380,12 +388,25 @@ function mostraComandi() {
   montagne.mostra(mappa.montagne); foreste.mostra(mappa.foreste); acqua.mostra(mappa.acqua);
 }
 
+/* Chi usa la tastiera non deve perdere il segno quando il pulsante premuto sparisce o si disattiva. */
+let fuoco = null, eraNeiComandi = false;
+const usabile = e => e.isConnected && !e.disabled && e.getClientRects().length > 0;
+function rendiFuoco() {
+  const prima = fuoco, ora = document.activeElement;
+  fuoco = null;
+  if (!prima || ora && ora !== document.body && usabile(ora)) return;
+  const vicino = prima === bottoneAnnulla ? bottoneRipeti : prima === bottoneRipeti ? bottoneAnnulla : eraNeiComandi ? elenco : riquadro;
+  const dove = usabile(prima) ? prima : usabile(vicino) ? vicino : riquadro;
+  dove.focus({preventScroll: dove === riquadro});
+}
 let turno = 0;
 async function aggiorna() {
+  if (document.activeElement && document.activeElement !== document.body) { fuoco = document.activeElement; eraNeiComandi = Boolean(fuoco.closest('#comandi')); }
   const mappa = storia.attuale, mio = ++turno, {seme, forma, montagne, foreste, acqua} = mappa, chiave = JSON.stringify([seme, forma, montagne, foreste, acqua]);
   preferenza.scrivi('mappa', scriviMappa(mappa));
   mostraComandi();
   mostraStato();
+  const nuova = chiave !== chiaveTerreno;
   attesa.textContent = T.disegno;
   attesa.hidden = chiave === chiaveTerreno; // le modifiche a mano si vedono quasi subito
   for (const b of esporta) b.disabled = true;
@@ -403,16 +424,20 @@ async function aggiorna() {
     foglio.replaceChildren();
     senzaPosto.hidden = true;
     attesa.hidden = false;
-    attesa.textContent = annunci.textContent = T.nonDisegnata;
+    attesa.textContent = T.nonDisegnata;
+    annuncia(T.nonDisegnata);
+    rendiFuoco();
     return;
   }
   attesa.hidden = true;
   for (const b of esporta) b.disabled = false;
   senzaPosto.hidden = !disegno.senzaPosto.length;
   senzaPosto.replaceChildren(h('h2', {}, T.senzaPosto), h('ul', {}, disegno.elementi.filter(e => e.vicino && e.nome.trim() && !e.centro).map(e => h('li', {}, bottone(e.nome, () => scegli(e.chiave, 'scritta'), {class: 'nudo'})))));
-  annunci.textContent = T.pronta(carta.titolo);
   mostraPannello();
   mostraScelta();
+  const e = elemento();
+  annuncia(nuova ? T.pronta(carta.titolo) : e ? [T.aggiornata(e.nome.trim() || T.senzaNome), T.avvisi[e.avviso]].filter(Boolean).join(' ') : T.mappaAggiornata);
+  rendiFuoco();
   if (!vista) mostraVista(adatta(misure()));
 }
 

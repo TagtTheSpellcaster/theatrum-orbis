@@ -4,7 +4,7 @@
 <html lang="it">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Pl/vTyhqOhAiDzk5hEWVyEbsPUDQ4RuvMnHiZ8VRAIU='; style-src 'sha256-nRxv1Dq3HEtzFmxaY8MSXgj1ZMIO668TBfOn4BYtoKU='; img-src data: blob:; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-n1iv3Klkp6wWDgVvOGQ2uXBPKf1LoE/kazYOjtnd6yo='; style-src 'sha256-3q3xUJpRQvj8QdTKvyAIa6lOkMW210Q1LxaDtyGriEE='; img-src data: blob:; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <title>Theatrum Orbis</title>
@@ -57,12 +57,13 @@ main{flex:1;min-height:0;display:grid;grid-template-columns:240px minmax(0,1fr);
 #riquadro.posa,#riquadro.posa [data-k]{cursor:crosshair}
 #guida{pointer-events:none;width:max-content;font-size:13px}
 #foglio .via{visibility:hidden}
-#scrittura{position:absolute;z-index:1;padding:2px 8px;text-align:center;background:#faf4e2;color:#221d18;border:2px solid #2b62b8;user-select:text;font-family:'Palatino Linotype','Book Antiqua',Palatino,'URW Palladio L',serif}
+#scrittura{position:absolute;z-index:1;padding:2px 8px;text-align:center;background:#faf4e2;color:#221d18;border:2px solid #1f4f9e;user-select:text;font-family:'Palatino Linotype','Book Antiqua',Palatino,'URW Palladio L',serif}
 #riquadro[data-stile=futura] #scrittura{background:#06121d;color:#d5f1fb;border-color:#ffb653;font-family:Bahnschrift,'DIN Alternate','Segoe UI',system-ui,sans-serif}
 #scrittura::placeholder{color:#625f58}
+#scrittura::selection{background:#1f4f9e;color:#fff}
 #riquadro[data-stile=futura] #scrittura::placeholder{color:#8fb3c2}
 #scelta{pointer-events:none;overflow:visible;will-change:transform}
-#scelta rect{fill:#2b62b81f;stroke:#2b62b8;stroke-width:2px;vector-effect:non-scaling-stroke}
+#scelta rect{fill:#1f4f9e1f;stroke:#1f4f9e;stroke-width:2px;vector-effect:non-scaling-stroke}
 #scelta.futura rect{fill:#ffffff1f;stroke:#fff}
 .colonna{display:flex;flex-direction:column;gap:10px}
 .colonna p,#comandi .colonna p{margin:0}
@@ -90,7 +91,7 @@ footer{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 16px;pa
 <noscript>Theatrum Orbis richiede JavaScript.</noscript>
 <script type="module">
 // Testi dell'interfaccia. Quelli scritti sulla mappa stanno nel motore.
-const VERSIONE = '0.6.0';
+const VERSIONE = '0.7.0';
 
 const T = {
   app: 'Theatrum Orbis',
@@ -124,6 +125,7 @@ const T = {
   ingrandisci: 'Ingrandisci', rimpicciolisci: 'Rimpicciolisci', intera: 'Mappa intera',
   disegno: 'Disegno la mappa…',
   pronta: titolo => `Mappa di ${titolo} pronta.`,
+  aggiornata: nome => `${nome}: modifica fatta.`, mappaAggiornata: 'Mappa aggiornata.',
   nonDisegnata: 'Questa mappa non si può disegnare. Annulla l’ultima modifica o cambia seme.',
   senzaPosto: 'Nomi senza posto sulla mappa',
   statoFile: {mai: 'Non salvata su file', si: nome => `Salvata in ${nome}`, no: nome => `Modificata dopo ${nome}`, scaricata: nome => `Scaricata come ${nome}`},
@@ -850,7 +852,7 @@ const Futuro = (() => {
     for (const [q, o] of [[.14, .5], [.28, .6], [.42, .7], [.56, .8], [.7, .95]]) curva(i => cresta(i) - q, '#a9eefc', .6, o, .07);
     const selva = sagoma(Float32Array.from({length: N}, (_, i) => t.bosco[i] && !t.lago[i] ? .5 : -.5), 1), palude = sagoma(Float32Array.from({length: N}, (_, i) => t.palude[i] ? .5 : -.5), 1);
     sotto.push(`<path d="${selva}" fill="${st.bosco}" fill-opacity=".1" stroke="${st.bosco}" stroke-opacity=".5" stroke-width=".6"/><path d="${selva}" fill="url(#boschi-futura)" fill-opacity=".75"/><path d="${palude}" fill="url(#paludi-futura)" fill-opacity=".7"/>`);
-    if (mondo) { const g = sagoma(t.ghiacci, 0); sotto.push(`<path d="${g}" fill="${st.gelo}" fill-opacity=".5" stroke="${st.gelo}" stroke-width=".8" stroke-opacity=".8"/>`); }
+    if (mondo) { const g = sagoma(t.ghiacci, 0); sotto.push(`<path d="${g}" fill="${st.gelo}" fill-opacity=".36" stroke="${st.gelo}" stroke-width=".8" stroke-opacity=".8"/>`); }
     sotto.push(`<path d="${corsi(3)}" fill="#37b6e0"/>`);
     for (const {d} of confini) sotto.push(`<path d="${d}" fill="none" stroke="${st.rosso}" stroke-width=".9" stroke-opacity=".6" stroke-dasharray="7 2.5 1.5 2.5"/>`);
     sotto.push('</g>');
@@ -1723,7 +1725,7 @@ const stili = Object.entries(T.stili).map(([k, n]) => {
 const seme = h('input', {maxlength: SEME_MASSIMO, autocomplete: 'off', spellcheck: 'false', 'aria-describedby': 'aiuto-seme',
   onchange: () => cambia({seme: seme.value}), onkeydown: e => { if (e.key === 'Enter') cambia({seme: seme.value}); }});
 const cursore = campo => {
-  const valore = h('output', {}), barra = h('input', {type: 'range', min: 0, max: 10, oninput: () => { valore.textContent = barra.value; }, onchange: () => cambia({[campo]: +barra.value})});
+  const valore = h('span', {'aria-hidden': 'true'}), barra = h('input', {type: 'range', min: 0, max: 10, oninput: () => { valore.textContent = barra.value; }, onchange: () => cambia({[campo]: +barra.value})});
   return {mostra: v => { barra.value = v; valore.textContent = v; }, riga: h('label', {}, h('span', {class: 'riga'}, T[campo], valore), barra)};
 };
 const montagne = cursore('montagne'), foreste = cursore('foreste'), acqua = cursore('acqua');
@@ -1735,6 +1737,14 @@ const bottoneTema = bottone('', cambiaTema);
 const esporta = [bottone(T.svg, esportaSVG), bottone(T.png, esportaPNG)];
 const salvato = h('span', {id: 'salvato', class: 'mut'});
 const annunci = h('p', {role: 'status', class: 'nascosto'});
+
+/** Svuota prima la riga: un testo uguale al precedente altrimenti non verrebbe letto. */
+let attesaAnnuncio = 0;
+function annuncia(testo) {
+  clearTimeout(attesaAnnuncio);
+  annunci.textContent = '';
+  attesaAnnuncio = setTimeout(() => { annunci.textContent = testo; }, 60);
+}
 
 const foglio = h('div', {id: 'foglio'});
 const attesa = h('p', {id: 'attesa', hidden: true}, T.disegno);
@@ -1769,7 +1779,7 @@ function scegli(chiave, parte) {
   const e = elemento();
   if (e) {
     if (!e.punto) scelto.parte = 'scritta'; else if (parte !== 'scritta' || !e.centro) scelto.parte = 'punto';
-    annunci.textContent = T.scelta(e.nome.trim() || e.originale.trim() || T.senzaNome);
+    annuncia(T.scelta(e.nome.trim() || e.originale.trim() || T.senzaNome));
   }
   mostraPannello();
   mostraScelta();
@@ -1796,7 +1806,7 @@ function confermaNome() { rinominaScelto(nome.value); }
 let inPosa = false; // il prossimo clic sulla mappa aggiunge una città
 function posa(si) {
   inPosa = si;
-  if (si) { scegli(null); annunci.textContent = T.citta.guida; }
+  if (si) { scegli(null); annuncia(T.citta.guida); }
   guida.hidden = !si;
   riquadro.classList.toggle('posa', si);
   bottoneCitta.textContent = si ? T.citta.rinuncia : T.citta.aggiungi;
@@ -1819,7 +1829,7 @@ function togliCitta() {
   if (!e?.punto) return;
   annullaSpostamento();
   scelto = null;
-  if (storia.cambia(senzaCitta(storia.attuale, e.chiave))) aggiorna().then(() => { annunci.textContent = T.citta.tolta(e.nome.trim() || T.senzaNome); });
+  if (storia.cambia(senzaCitta(storia.attuale, e.chiave))) aggiorna().then(() => annuncia(T.citta.tolta(e.nome.trim() || T.senzaNome)));
   riquadro.focus({preventScroll: true});
 }
 
@@ -2028,12 +2038,25 @@ function mostraComandi() {
   montagne.mostra(mappa.montagne); foreste.mostra(mappa.foreste); acqua.mostra(mappa.acqua);
 }
 
+/* Chi usa la tastiera non deve perdere il segno quando il pulsante premuto sparisce o si disattiva. */
+let fuoco = null, eraNeiComandi = false;
+const usabile = e => e.isConnected && !e.disabled && e.getClientRects().length > 0;
+function rendiFuoco() {
+  const prima = fuoco, ora = document.activeElement;
+  fuoco = null;
+  if (!prima || ora && ora !== document.body && usabile(ora)) return;
+  const vicino = prima === bottoneAnnulla ? bottoneRipeti : prima === bottoneRipeti ? bottoneAnnulla : eraNeiComandi ? elenco : riquadro;
+  const dove = usabile(prima) ? prima : usabile(vicino) ? vicino : riquadro;
+  dove.focus({preventScroll: dove === riquadro});
+}
 let turno = 0;
 async function aggiorna() {
+  if (document.activeElement && document.activeElement !== document.body) { fuoco = document.activeElement; eraNeiComandi = Boolean(fuoco.closest('#comandi')); }
   const mappa = storia.attuale, mio = ++turno, {seme, forma, montagne, foreste, acqua} = mappa, chiave = JSON.stringify([seme, forma, montagne, foreste, acqua]);
   preferenza.scrivi('mappa', scriviMappa(mappa));
   mostraComandi();
   mostraStato();
+  const nuova = chiave !== chiaveTerreno;
   attesa.textContent = T.disegno;
   attesa.hidden = chiave === chiaveTerreno; // le modifiche a mano si vedono quasi subito
   for (const b of esporta) b.disabled = true;
@@ -2051,16 +2074,20 @@ async function aggiorna() {
     foglio.replaceChildren();
     senzaPosto.hidden = true;
     attesa.hidden = false;
-    attesa.textContent = annunci.textContent = T.nonDisegnata;
+    attesa.textContent = T.nonDisegnata;
+    annuncia(T.nonDisegnata);
+    rendiFuoco();
     return;
   }
   attesa.hidden = true;
   for (const b of esporta) b.disabled = false;
   senzaPosto.hidden = !disegno.senzaPosto.length;
   senzaPosto.replaceChildren(h('h2', {}, T.senzaPosto), h('ul', {}, disegno.elementi.filter(e => e.vicino && e.nome.trim() && !e.centro).map(e => h('li', {}, bottone(e.nome, () => scegli(e.chiave, 'scritta'), {class: 'nudo'})))));
-  annunci.textContent = T.pronta(carta.titolo);
   mostraPannello();
   mostraScelta();
+  const e = elemento();
+  annuncia(nuova ? T.pronta(carta.titolo) : e ? [T.aggiornata(e.nome.trim() || T.senzaNome), T.avvisi[e.avviso]].filter(Boolean).join(' ') : T.mappaAggiornata);
+  rendiFuoco();
   if (!vista) mostraVista(adatta(misure()));
 }
 

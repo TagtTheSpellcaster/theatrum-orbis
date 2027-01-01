@@ -1,7 +1,7 @@
 // Uso offline. Prodotto da build.py: il nome della cache cambia a ogni versione.
 // L'origine è condivisa con altre app: qui si toccano solo le cache con il prefisso di Theatrum Orbis.
 const PREFISSO = 'theatrum-orbis-';
-const CACHE = PREFISSO + '0.6.0-f92f49e2';
+const CACHE = PREFISSO + '0.7.0-44b7b7e1';
 const PAGINA = new URL('index.html', self.registration.scope).href;
 
 self.addEventListener('install', e => e.waitUntil((async () => {
