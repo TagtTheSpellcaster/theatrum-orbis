@@ -1,5 +1,11 @@
 # Modifiche
 
+## 1.0.0 – 2027-01-01
+
+Prima versione definitiva. Le funzioni sono quelle della 0.8.0.
+
+- Da qui la geografia non cambia più senza un nuovo numero di motore: gli stessi valori ricreano la stessa mappa. Le prove lo controllano anche con monti, boschi e acqua diversi da 5.
+
 ## 0.8.0 – 2027-01-01
 
 - Ogni nome si elimina con un clic e `Canc`, oppure con il clic destro e «Elimina il nome». Per le città conta dove si fa clic: sul nome si elimina il nome, sul simbolo la città.

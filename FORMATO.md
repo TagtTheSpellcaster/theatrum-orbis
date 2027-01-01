@@ -49,7 +49,6 @@ I tipi sono `titolo`, `continenti`, `stati`, `citta`, `mari`, `catene`, `boschi`
 | `nome` | testo, al massimo 60 caratteri | Nuovo nome. Vuoto: nessuna scritta |
 | `punto` | `[x, y]` | Nuovo posto di una città |
 | `scritta` | `[x, y]` | Centro della linea di base del nome. Per le città è la distanza dalla città, per gli altri un punto della mappa |
-
 | `rango` | `0`, `1`, `2` | Importanza di una città: grande, media, piccola. Nel planisfero `2` vale `1` |
 | `tolta` | `true` | La città non compare sulla mappa. Le altre sue modifiche si conservano |
 

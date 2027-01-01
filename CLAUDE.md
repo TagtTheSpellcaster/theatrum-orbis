@@ -21,7 +21,7 @@ Il formato dei dati è in `FORMATO.md`. È un contratto con Orbis Fictus: non mo
 - HTML, CSS e JavaScript senza framework né dipendenze di esecuzione. Nessuna richiesta di rete, nessun account.
 - Sorgenti in `src/`, composti da `build.py` (solo libreria standard di Python 3) in un unico `docs/index.html`.
 - Non modificare mai `docs/` a mano.
-- **Motore:** `calcolo.js` (funzioni matematiche), `terreno.js` (geografia) `futuro.js` (stile fantascientifico) e `disegno.js` (SVG come testo). Non usano la pagina, non hanno dipendenze e si modificano solo in questo repository.
+- **Motore:** `calcolo.js` (funzioni matematiche), `terreno.js` (geografia), `futuro.js` (stile fantascientifico) e `disegno.js` (SVG come testo). Non usano la pagina, non hanno dipendenze e si modificano solo in questo repository.
 - **Modifiche a mano:** si applicano sopra la geografia del seme (`Terreno.applica`) e non devono spostare gli altri elementi.
 - **Stessa mappa in ogni browser:** nel motore niente `Math.sin`, `exp`, `log`, `hypot`, `pow` o `**`, che possono differire nell'ultima cifra. Usare `Calcolo`; una prova lo controlla.
 - **Versione del motore:** `MOTORE` in `terreno.js` aumenta quando lo stesso seme, con le stesse scelte, dà un'altra geografia. Una prova lo ricorda.

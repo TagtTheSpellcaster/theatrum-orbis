@@ -11,6 +11,16 @@ const IMPRONTE = {motore: 1, valori: {
 }};
 // Tutte le cifre dei calcoli: devono coincidere in ogni browser. Possono cambiare senza toccare MOTORE solo se le altre impronte restano uguali.
 const ESATTE = {costa: '9cb8c6781ce6', orientale: '125650b776b5', continente: '4ed4e4257097', interno: '117ccf7da7a5', arcipelago: '51f4eb5cb6b0', planisfero: '38a2a34dd03d'};
+// Le stesse cifre con monti, boschi e acqua diversi da 5: [montagne, foreste, acqua].
+const SCELTE = [[2, 8, 0], [9, 1, 3], [7, 3, 10]];
+const ESATTE_SCELTE = {
+  costa: '9e97a2a42c9d fbc2b3332064 b877fd4c2f22',
+  orientale: '71eeab4c6bc0 9d611b00c124 1ed3fbe36d29',
+  continente: '67701a765d56 73bd491ec60d 63596ffd5bdb',
+  interno: '1acebe84612e e7933c748a2d 4ab3d9066b79',
+  arcipelago: 'd0ebcfa6f8e7 c42e80148633 6e1c80f48d6d',
+  planisfero: '71d81f79be73 ff35146689db 36c64e43dbf4',
+};
 const esatta = t => createHash('sha1').update(JSON.stringify([t.citta.map(c => [c.nome, c.x, c.y]), [...t.campo], [...t.stato], [...t.portata], t.strade, t.fiumi.map(f => f.punti)])).digest('hex').slice(0, 12);
 const impronta = t => createHash('sha1').update(JSON.stringify([t.titolo, t.citta.map(c => [c.nome, Math.round(c.x), Math.round(c.y), c.rango]),
   t.catene.map(c => c.linea.length), t.fiumi.map(f => f.celle.length), t.stati.map(s => s.nome)])).digest('hex').slice(0, 12);
@@ -20,6 +30,11 @@ test('la geografia di un seme non cambia senza cambiare MOTORE', () => {
   const mappe = FORME.map(f => [f, Terreno.crea({seme: 'orbis', forma: f})]);
   assert.deepEqual(Object.fromEntries(mappe.map(([f, t]) => [f, impronta(t)])), IMPRONTE.valori);
   assert.deepEqual(Object.fromEntries(mappe.map(([f, t]) => [f, esatta(t)])), ESATTE);
+});
+
+test('la geografia non cambia neppure con altri monti, boschi e acqua', () => {
+  const trovate = Object.fromEntries(FORME.map(forma => [forma, SCELTE.map(([montagne, foreste, acqua]) => esatta(Terreno.crea({seme: 'q3', forma, montagne, foreste, acqua}))).join(' ')]));
+  assert.deepEqual(trovate, ESATTE_SCELTE);
 });
 
 test('senza nomi restano solo titolo e gradi', () => {
