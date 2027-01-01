@@ -24,9 +24,22 @@ export function conModifica(mappa, chiave, cambi) {
   return {...mappa, modifiche: resto.length ? {...modifiche, [chiave]: Object.fromEntries(resto)} : modifiche};
 }
 
+/** Aggiunge una città; la sua chiave è casuale, così non torna mai a indicarne un'altra. */
+export function conCitta(mappa, punto, nome) {
+  let chiave;
+  do chiave = Terreno.AGGIUNTA + semeACaso(); while (Object.hasOwn(mappa.modifiche, chiave));
+  return {chiave, mappa: conModifica(mappa, chiave, {nome, punto})};
+}
+/** Toglie una città. Quelle della geografia lasciano un segno e si possono rimettere; quelle aggiunte spariscono. */
+export function senzaCitta(mappa, chiave) {
+  if (!chiave.startsWith(Terreno.AGGIUNTA)) return conModifica(mappa, chiave, {tolta: true});
+  const {[chiave]: _, ...modifiche} = mappa.modifiche;
+  return {...mappa, modifiche};
+}
+
 const oggetto = v => v !== null && typeof v === 'object' && !Array.isArray(v);
 const coppia = v => Array.isArray(v) && v.length === 2 && v.every(n => Number.isFinite(n) && Math.abs(n) < 5000);
-const REGOLE_MODIFICA = {nome: v => typeof v === 'string' && v.length <= NOME_MASSIMO, punto: coppia, scritta: coppia};
+const REGOLE_MODIFICA = {nome: v => typeof v === 'string' && v.length <= NOME_MASSIMO, punto: coppia, scritta: coppia, rango: v => [0, 1, 2].includes(v), tolta: v => v === true};
 /** Tiene le modifiche leggibili e quelle con campi sconosciuti; `intere` è falso se ne ha scartata qualche parte. */
 function leggiModifiche(dati) {
   if (dati === undefined) return {modifiche: {}, intere: true};

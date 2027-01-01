@@ -4,7 +4,7 @@
 <html lang="it">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-CbjuAedV2ie9p+qhPMCWDBixD9IOPmkduqDVd7eUVF0='; style-src 'sha256-BPIG2JJCwjzwB7k+pg+l4h4UUUNTO6FScPRmDxdlcmQ='; img-src data: blob:; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-gGz7Jz/LU8w7hHiDKTOvXfJJWsfhp5Z9y4p7kr5z5ZI='; style-src 'sha256-/EPCvWpB1hPHQAnXMY9mORw0nR4ItlMC3rh79QO1efc='; img-src data: blob:; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <title>Theatrum Orbis</title>
@@ -51,9 +51,11 @@ main{flex:1;min-height:0;display:grid;grid-template-columns:240px minmax(0,1fr);
 #foglio{position:absolute;left:0;top:0;transform-origin:0 0}
 #foglio.mosso{will-change:transform}
 #foglio svg{display:block}
-#attesa{position:absolute;left:50%;top:12px;transform:translateX(-50%);margin:0;padding:6px 14px;max-width:90%;background:var(--pan);border:1px solid var(--bordo);border-radius:6px}
+#attesa,#guida{position:absolute;left:50%;top:12px;transform:translateX(-50%);margin:0;padding:6px 14px;max-width:90%;background:var(--pan);border:1px solid var(--bordo);border-radius:6px}
 #foglio svg{position:absolute;left:0;top:0}
 #foglio [data-k]{cursor:pointer}
+#riquadro.posa,#riquadro.posa [data-k]{cursor:crosshair}
+#guida{pointer-events:none;width:max-content;font-size:13px}
 #foglio .via{visibility:hidden}
 #scrittura{position:absolute;z-index:1;padding:2px 8px;text-align:center;background:#faf4e2;color:#221d18;border:2px solid #2b62b8;user-select:text;font-family:'Palatino Linotype','Book Antiqua',Palatino,'URW Palladio L',serif}
 #scrittura::placeholder{color:#625f58}
@@ -85,7 +87,7 @@ footer{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 16px;pa
 <noscript>Theatrum Orbis richiede JavaScript.</noscript>
 <script type="module">
 // Testi dell'interfaccia. Quelli scritti sulla mappa stanno nel motore.
-const VERSIONE = '0.3.0';
+const VERSIONE = '0.4.0';
 
 const T = {
   app: 'Theatrum Orbis',
@@ -99,7 +101,7 @@ const T = {
   semeAiuto: 'Lo stesso seme, con le stesse scelte, ricrea la stessa mappa.',
   montagne: 'Monti', foreste: 'Boschi', nomi: 'Mostra i nomi',
   stili: {tolkien: 'Tolkien', antica: 'Mappa antica'},
-  mappa: 'Mappa. Più e meno per lo zoom, frecce per spostarsi, zero per vederla intera. Maiuscole e frecce spostano l’elemento scelto, Invio ne cambia il nome.',
+  mappa: 'Mappa. Più e meno per lo zoom, frecce per spostarsi, zero per vederla intera. Maiuscole e frecce spostano l’elemento scelto, Invio ne cambia il nome, Canc toglie una città.',
   elemento: 'Elemento', nessuno: 'Nessuno', elementoAiuto: 'Scegli un nome o una città dall’elenco o con un clic sulla mappa. Con un doppio clic cambi il nome.',
   tipi: {titolo: 'Titolo', continenti: 'Continenti', stati: 'Stati', citta: 'Città', mari: 'Mari', catene: 'Monti', boschi: 'Boschi', laghi: 'Laghi', fiumi: 'Fiumi', ignote: 'Ghiacci'},
   nome: 'Nome', senzaNome: 'senza nome', era: (nome, prima) => `${nome} (era ${prima})`,
@@ -107,11 +109,15 @@ const T = {
   sposta: 'Che cosa spostare', parti: {punto: 'La città', scritta: 'Il suo nome'},
   spostaAiuto: 'Trascina l’elemento scelto sulla mappa, oppure usa Maiuscole e frecce.',
   avvisi: {mare: 'La città è in mare. Nessuna strada la raggiunge.', lago: 'La città è in un lago. Nessuna strada la raggiunge.'},
+  citta: {
+    aggiungi: 'Aggiungi una città', rinuncia: 'Non aggiungere', guida: 'Fai clic dove vuoi la città. Da tastiera: Invio la mette al centro, Esc rinuncia.',
+    importanza: 'Importanza', ranghi: ['Grande', 'Media', 'Piccola'], togli: 'Togli la città', tolta: nome => `Tolta: ${nome}.`, tolte: 'Città tolte (un clic le rimette)', nomeVicino: 'Nome accanto alla città',
+  },
   nonPosto: 'Questo nome non ha trovato posto sulla mappa.', metti: 'Mettilo sulla mappa',
   ripristinaNome: 'Nome originale', ripristinaPosto: 'Posto originale', ripristinaTutto: n => n === 1 ? 'Togli l’unica modifica' : `Togli tutte le ${n} modifiche`,
   orfane: 'Modifiche senza un elemento corrispondente, conservate nel file',
   scelta: nome => `Scelto: ${nome}.`,
-  nuovaGeografia: {titolo: 'Cambiare la geografia?', testo: 'I nomi e i posti modificati a mano valgono solo per questa mappa e andranno persi. Potrai riaverli con «Annulla».', si: 'Cambia', no: 'Lascia com’è'},
+  nuovaGeografia: {titolo: 'Cambiare la geografia?', testo: 'I nomi, i posti e le città modificati a mano valgono solo per questa mappa e andranno persi. Potrai riaverli con «Annulla».', si: 'Cambia', no: 'Lascia com’è'},
   ingrandisci: 'Ingrandisci', rimpicciolisci: 'Rimpicciolisci', intera: 'Mappa intera',
   disegno: 'Disegno la mappa…',
   pronta: titolo => `Mappa di ${titolo} pronta.`,
@@ -719,19 +725,39 @@ const Terreno = (() => {
       ...gruppi, creste, paludi, strade, tracciaStrade, massa: i => masse.di[i], titoloOriginale: titolo, mondo, scala, ghiacci, cartiglio, rosa, nelTitolo, rumore, dettaglio, contorni};
   }
 
-  /** Una copia della geografia con nomi e città cambiati a mano; `origine` resta quella del seme. */
+  /** Un nome inventato che non somiglia a quelli già presenti. */
+  function inventaNome(presenti, seme) {
+    const nome = creaNomi(creaCaso(`${seme}/nome`)), inizi = new Set(presenti.map(n => n.slice(0, 4)));
+    for (let k = 0; k < 200; k++) { const n = nome(); if (!inizi.has(n.slice(0, 4))) return n; }
+    return nome();
+  }
+
+  /** Le città aggiunte a mano hanno una chiave che nessun nome inventato può avere. */
+  const AGGIUNTA = 'citta/#';
+
+  /** Una copia della geografia con nomi e città cambiati a mano; `origine` resta quella del seme, `tolte` sono le città eliminate. */
   function applica(t, modifiche = {}) {
     if (!Object.keys(modifiche).length) return t;
     const di = chiave => chiave && Object.hasOwn(modifiche, chiave) ? modifiche[chiave] : null;
     const copia = e => { const m = di(e.chiave); return m ? {...e, nome: m.nome ?? e.nome, modifica: m} : e; };
     const nuovo = {...t, origine: t, titolo: di(`titolo/${t.titolo}`)?.nome ?? t.titolo};
     for (const tipo of TIPI) nuovo[tipo] = t[tipo].map(copia);
-    for (const c of nuovo.citta) if (c.modifica?.punto) { [c.x, c.y] = c.modifica.punto; c.i = t.cella(c.x, c.y); c.massa = t.massa(c.i); c.spostata = true; }
-    if (nuovo.citta.some(c => c.spostata)) nuovo.strade = t.tracciaStrade(nuovo.citta);
+    for (const [chiave, m] of Object.entries(modifiche)) if (chiave.startsWith(AGGIUNTA) && m.punto)
+      nuovo.citta.push({tipo: 'citta', chiave, nome: m.nome ?? '', originale: m.nome ?? '', rango: 1, modifica: m, aggiunta: true});
+    nuovo.tolte = nuovo.citta.filter(c => c.modifica?.tolta);
+    nuovo.citta = nuovo.citta.filter(c => !c.modifica?.tolta);
+    for (const c of nuovo.citta) {
+      const {punto, rango} = c.modifica ?? {};
+      if (punto) { [c.x, c.y] = punto; c.i = t.cella(c.x, c.y); c.massa = t.massa(c.i); }
+      const r = Math.min(rango ?? c.rango, t.mondo ? 1 : 2);
+      c.spostata = Boolean(punto) || r !== c.rango; // il suo nome cerca un posto nuovo
+      c.rango = r;
+    }
+    if (nuovo.tolte.length || nuovo.citta.some(c => c.spostata)) nuovo.strade = t.tracciaStrade(nuovo.citta);
     return nuovo;
   }
 
-  return {crea, applica, TIPI, creaCaso, contorni, Ovale, FORME, media};
+  return {crea, applica, inventaNome, AGGIUNTA, TIPI, creaCaso, contorni, Ovale, FORME, media};
 })();
 
 // Motore: disegna in SVG la geografia di terreno.js. Restituisce testo: non usa la pagina.
@@ -1075,7 +1101,7 @@ const Disegno = (() => {
       const dove = e.modifica?.scritta, di = base.scritte.get(e.chiave), testo = testoDi(e, antica);
       if (e.tipo === 'citta' && !dove && (e.spostata || !di)) { cerca.push(e); continue; }
       if (!di && !dove) continue;
-      let s = di ?? scrittaLibera(e, t, antica);
+      let s = di && di.rango === e.rango ? di : scrittaLibera(e, t, antica);
       if (testo !== s.testo) s = rinomina(s, testo);
       if (dove) s = porta(s, e.tipo === 'citta' ? [e.x + dove[0], e.y + dove[1]] : dove);
       scritte.push(s);
@@ -1164,7 +1190,7 @@ const Disegno = (() => {
     const poste = new Map(scritte.filter(s => s.chiave).map(s => [s.chiave, s]));
     const elementi = T.TIPI.flatMap(tipo => t[tipo]).filter(e => e.chiave).map(e => {
       const i = e.tipo === 'citta' ? e.i : -1;
-      return {chiave: e.chiave, tipo: e.tipo, nome: e.nome, originale: e.originale, centro: poste.has(e.chiave) ? centroScritta(poste.get(e.chiave)) : null, vicino: vicino(e, t),
+      return {chiave: e.chiave, tipo: e.tipo, nome: e.nome, originale: e.originale, centro: poste.has(e.chiave) ? centroScritta(poste.get(e.chiave)) : null, vicino: vicino(e, t), rango: e.rango, aggiunta: e.aggiunta === true,
         punto: i < 0 ? null : [e.x, e.y], avviso: i < 0 ? null : !t.terra(i) ? 'mare' : t.lago[i] ? 'lago' : null};
     });
     elementi.unshift({chiave: `titolo/${t.titoloOriginale}`, tipo: 'titolo', nome: t.titolo, originale: t.titoloOriginale, centro: null, vicino: null, punto: null, avviso: null});
@@ -1339,9 +1365,22 @@ function conModifica(mappa, chiave, cambi) {
   return {...mappa, modifiche: resto.length ? {...modifiche, [chiave]: Object.fromEntries(resto)} : modifiche};
 }
 
+/** Aggiunge una città; la sua chiave è casuale, così non torna mai a indicarne un'altra. */
+function conCitta(mappa, punto, nome) {
+  let chiave;
+  do chiave = Terreno.AGGIUNTA + semeACaso(); while (Object.hasOwn(mappa.modifiche, chiave));
+  return {chiave, mappa: conModifica(mappa, chiave, {nome, punto})};
+}
+/** Toglie una città. Quelle della geografia lasciano un segno e si possono rimettere; quelle aggiunte spariscono. */
+function senzaCitta(mappa, chiave) {
+  if (!chiave.startsWith(Terreno.AGGIUNTA)) return conModifica(mappa, chiave, {tolta: true});
+  const {[chiave]: _, ...modifiche} = mappa.modifiche;
+  return {...mappa, modifiche};
+}
+
 const oggetto = v => v !== null && typeof v === 'object' && !Array.isArray(v);
 const coppia = v => Array.isArray(v) && v.length === 2 && v.every(n => Number.isFinite(n) && Math.abs(n) < 5000);
-const REGOLE_MODIFICA = {nome: v => typeof v === 'string' && v.length <= NOME_MASSIMO, punto: coppia, scritta: coppia};
+const REGOLE_MODIFICA = {nome: v => typeof v === 'string' && v.length <= NOME_MASSIMO, punto: coppia, scritta: coppia, rango: v => [0, 1, 2].includes(v), tolta: v => v === true};
 /** Tiene le modifiche leggibili e quelle con campi sconosciuti; `intere` è falso se ne ha scartata qualche parte. */
 function leggiModifiche(dati) {
   if (dati === undefined) return {modifiche: {}, intere: true};
@@ -1515,7 +1554,8 @@ const annunci = h('p', {role: 'status', class: 'nascosto'});
 
 const foglio = h('div', {id: 'foglio'});
 const attesa = h('p', {id: 'attesa', hidden: true}, T.disegno);
-const riquadro = h('div', {id: 'riquadro', tabindex: '0', role: 'group', 'aria-label': T.mappa}, foglio, attesa);
+const guida = h('p', {id: 'guida', hidden: true}, T.citta.guida);
+const riquadro = h('div', {id: 'riquadro', tabindex: '0', role: 'group', 'aria-label': T.mappa}, foglio, attesa, guida);
 
 function componiPagina() {
   document.body.append(
@@ -1545,25 +1585,59 @@ function scegli(chiave, parte) {
   const e = elemento();
   if (e) {
     if (!e.punto) scelto.parte = 'scritta'; else if (parte !== 'scritta' || !e.centro) scelto.parte = 'punto';
-    annunci.textContent = T.scelta(e.nome.trim() || e.originale);
+    annunci.textContent = T.scelta(e.nome.trim() || e.originale.trim() || T.senzaNome);
   }
   mostraPannello();
   mostraScelta();
 }
 
-const etichetta = e => e.nome === e.originale ? e.nome : T.era(e.nome.trim() || T.senzaNome, e.originale);
+const etichetta = e => e.aggiunta ? e.nome.trim() || T.senzaNome : e.nome === e.originale ? e.nome : T.era(e.nome.trim() || T.senzaNome, e.originale);
 const elenco = h('select', {onchange: () => scegli(elenco.value, 'punto')});
 const nome = h('input', {type: 'text', maxlength: NOME_MASSIMO, autocomplete: 'off', onchange: confermaNome, onkeydown: e => { if (e.key === 'Enter') confermaNome(); }});
 const dettagli = h('div', {class: 'colonna'});
 const orfane = h('p', {class: 'mut'});
 const togliTutto = bottone('', () => { fissaSpostamento(); if (storia.cambia({...storia.attuale, modifiche: {}})) aggiorna(); });
-const pannello = h('div', {class: 'colonna'}, h('label', {}, T.elemento, elenco), dettagli, orfane, togliTutto);
+const bottoneCitta = bottone(T.citta.aggiungi, () => posa(!inPosa));
+const tolte = h('div', {hidden: true});
+const pannello = h('div', {class: 'colonna'}, h('label', {}, T.elemento, elenco), dettagli, bottoneCitta, tolte, orfane, togliTutto);
 
 function rinominaScelto(testo) {
   const e = elemento(), v = testo.trim();
-  if (e && v !== e.nome) { fissaSpostamento(); modifica({nome: v === e.originale ? null : v}); }
+  if (e && v !== e.nome) { fissaSpostamento(); modifica({nome: !e.aggiunta && v === e.originale ? null : v}); }
 }
 function confermaNome() { rinominaScelto(nome.value); }
+
+/* ---------- città aggiunte e tolte ---------- */
+
+let inPosa = false; // il prossimo clic sulla mappa aggiunge una città
+function posa(si) {
+  inPosa = si;
+  if (si) { scegli(null); annunci.textContent = T.citta.guida; }
+  guida.hidden = !si;
+  riquadro.classList.toggle('posa', si);
+  bottoneCitta.textContent = si ? T.citta.rinuncia : T.citta.aggiungi;
+  if (si) riquadro.focus();
+}
+/** Aggiunge una città nel punto dato, in pixel del riquadro, e ne apre subito il nome. */
+async function aggiungiCitta(x, y) {
+  if (!carta || !vista) return;
+  fissaSpostamento();
+  posa(false);
+  const punto = arrotonda([Math.max(14, Math.min(carta.W - 14, (x - vista.x) / vista.k)), Math.max(14, Math.min(carta.H - 14, (y - vista.y) / vista.k))]);
+  const {mappa, chiave} = conCitta(storia.attuale, punto, Terreno.inventaNome(disegno.elementi.map(e => e.nome), semeACaso()));
+  storia.cambia(mappa);
+  scelto = {chiave, parte: 'punto'};
+  await aggiorna();
+  if (storia.attuale === mappa && scelto?.chiave === chiave) scriviSullaMappa();
+}
+function togliCitta() {
+  const e = elemento();
+  if (!e?.punto) return;
+  annullaSpostamento();
+  scelto = null;
+  if (storia.cambia(senzaCitta(storia.attuale, e.chiave))) aggiorna().then(() => { annunci.textContent = T.citta.tolta(e.nome.trim() || T.senzaNome); });
+  riquadro.focus({preventScroll: true});
+}
 
 /* ---------- nome scritto sulla mappa ---------- */
 
@@ -1610,6 +1684,16 @@ function collocaScrittura() {
   s.top = `${Math.max(4, Math.min(a - scrittura.offsetHeight - 4, r.top - q.top + (r.height - scrittura.offsetHeight) / 2))}px`;
 }
 
+function sceltaImportanza(e) {
+  const s = h('select', {id: 'importanza', onchange: () => {
+    fissaSpostamento();
+    const v = +s.value;
+    modifica({rango: v === terreno.citta.find(c => c.chiave === e.chiave)?.rango ? null : v});
+  }}, T.citta.ranghi.slice(0, terreno.mondo ? 2 : 3).map((t, k) => h('option', {value: k}, t)));
+  s.value = e.rango;
+  return h('label', {}, T.citta.importanza, s);
+}
+
 function mostraPannello() {
   const e = elemento(), tutti = disegno?.elementi ?? [], m = storia.attuale.modifiche, fatte = Object.keys(m).length, note = new Set(tutti.map(x => x.chiave));
   const ordine = new Intl.Collator('it');
@@ -1620,6 +1704,14 @@ function mostraPannello() {
   elenco.value = e?.chiave ?? '';
   togliTutto.hidden = !fatte;
   togliTutto.textContent = T.ripristinaTutto(fatte);
+  const via = carta?.tolte ?? [];
+  tolte.hidden = !via.length;
+  tolte.replaceChildren(h('h2', {}, T.citta.tolte), h('ul', {}, via.map(c => h('li', {}, bottone(c.nome.trim() || c.originale, () => {
+    fissaSpostamento();
+    scelto = {chiave: c.chiave, parte: 'punto'};
+    modifica({tolta: null});
+  }, {class: 'nudo'})))));
+  for (const c of via) note.add(c.chiave);
   const perse = tutti.length ? Object.keys(m).filter(k => !note.has(k)) : [];
   orfane.hidden = !perse.length;
   orfane.textContent = `${T.orfane}: ${perse.map(k => m[k].nome || k.slice(k.indexOf('/') + 1)).join(', ')}.`;
@@ -1639,13 +1731,18 @@ function mostraPannello() {
       r.checked = scelto.parte === k;
       return h('label', {class: 'spunta'}, r, t);
     })),
+    e.punto && sceltaImportanza(e),
     visibile && h('p', {class: 'mut'}, T.spostaAiuto),
-    h('div', {class: 'fila'}, sue.nome !== undefined && bottone(T.ripristinaNome, () => { fissaSpostamento(); modifica({nome: null}); }),
-      (sue.punto || sue.scritta) && bottone(T.ripristinaPosto, () => { annullaSpostamento(); modifica({punto: null, scritta: null}); })),
+    h('div', {class: 'fila'}, sue.nome !== undefined && !e.aggiunta && bottone(T.ripristinaNome, () => { fissaSpostamento(); modifica({nome: null}); }),
+      e.aggiunta ? sue.scritta && bottone(T.citta.nomeVicino, () => { annullaSpostamento(); modifica({scritta: null}); })
+        : (sue.punto || sue.scritta) && bottone(T.ripristinaPosto, () => { annullaSpostamento(); modifica({punto: null, scritta: null}); }),
+      e.punto && bottone(T.citta.togli, togliCitta)),
   ].flat().filter(Boolean);
+  const sceglieva = document.activeElement?.id === 'importanza';
   if (dettagli.firstChild !== campo) dettagli.replaceChildren(campo);
   while (campo.nextSibling) campo.nextSibling.remove();
   dettagli.append(...parti);
+  if (sceglieva) document.getElementById('importanza')?.focus();
 }
 
 /* L'elemento scelto sta in un secondo SVG sopra la mappa: mentre si sposta, la mappa non si ridisegna. */
@@ -1844,12 +1941,13 @@ function attivaZoom() {
   for (const fine of ['pointerup', 'pointercancel', 'lostpointercapture']) riquadro.addEventListener(fine, e => {
     if (!dita.delete(e.pointerId)) return;
     if (trascina) { trascina = false; if (fine === 'pointerup') fissaSpostamento(); else annullaSpostamento(); }
+    else if (tocco && !tocco.mosso && fine === 'pointerup' && inPosa) aggiungiCitta(...punto(e));
     else if (tocco && !tocco.mosso && fine === 'pointerup') scegli(tocco.s?.chiave, tocco.s?.parte);
     tocco = null;
   });
   riquadro.addEventListener('dblclick', e => {
     const s = sotto(e.clientX, e.clientY, 6);
-    if (!s) return;
+    if (!s || inPosa) return;
     if (s.chiave !== scelto?.chiave) scegli(s.chiave, s.parte);
     scriviSullaMappa();
   });
@@ -1860,7 +1958,10 @@ function attivaZoom() {
       muovi(-frecce[0] / 20, -frecce[1] / 20);
       clearTimeout(attesaTasti);
       attesaTasti = setTimeout(fissaSpostamento, 600);
-    } else if (e.key === 'Escape') scegli(null);
+    } else if (inPosa && e.key === 'Escape') posa(false);
+    else if (inPosa && e.key === 'Enter') aggiungiCitta(riquadro.clientWidth / 2, riquadro.clientHeight / 2);
+    else if (e.key === 'Escape') scegli(null);
+    else if (e.key === 'Delete' && elemento()?.punto) togliCitta();
     else if (e.key === 'Enter') scriviSullaMappa();
     else if (frecce) mostraVista(sposta(vista, ...frecce, misure()));
     else if (e.key === '+' || e.key === '=') zoomAlCentro(1.25);

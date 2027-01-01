@@ -17,7 +17,9 @@ Un file `.theatrum.json` è un oggetto JSON in UTF-8. Non contiene il disegno, m
   "nomi": true,
   "modifiche": {
     "citta/Toredria": {"nome": "Minas Alta", "punto": [704.5, 597.6]},
-    "catene/Monti di Torona": {"scritta": [492.4, 778.9]}
+    "catene/Monti di Torona": {"scritta": [492.4, 778.9]},
+    "citta/Korolne": {"tolta": true},
+    "citta/#k3f9a2": {"nome": "Porto Lungo", "punto": [500, 300], "rango": 2}
   }
 }
 ```
@@ -47,13 +49,21 @@ I tipi sono `titolo`, `continenti`, `stati`, `citta`, `mari`, `catene`, `boschi`
 | `punto` | `[x, y]` | Nuovo posto di una città |
 | `scritta` | `[x, y]` | Centro della linea di base del nome. Per le città è la distanza dalla città, per gli altri un punto della mappa |
 
+| `rango` | `0`, `1`, `2` | Importanza di una città: grande, media, piccola. Nel planisfero `2` vale `1` |
+| `tolta` | `true` | La città non compare sulla mappa. Le altre sue modifiche si conservano |
+
+### Città aggiunte
+
+Una città che la geografia non prevede ha la chiave `citta/#` seguita da un identificativo casuale di lettere e cifre, che nessun nome inventato può avere. L'identificativo di una città eliminata non si riusa.
+Serve almeno `punto`: senza, la modifica si conserva ma non compare sulla mappa. Senza `nome` la città non ha scritta; senza `rango` vale `1`.
+
 Le misure sono quelle del disegno: 1200 di larghezza, 840 di altezza, origine in alto a sinistra. Sono ammessi valori fra -5000 e 5000, estremi esclusi.
 Una modifica che non trova il suo elemento si conserva e l'app la elenca.
 
 ## Che cosa è garantito
 
 - **Stessa mappa.** `motore`, `seme`, `forma`, `montagne` e `foreste` determinano la geografia: posti, confini, fiumi e nomi originali. Il risultato è lo stesso in ogni browser.
-- **Chiavi fisse.** La chiave di un elemento non cambia quando cambiano il suo nome, il suo posto o lo stile, ed è unica nella mappa. Un'altra app può usarla per indicare un luogo. Vale finché non cambia uno dei cinque campi qui sopra.
+- **Chiavi fisse.** La chiave di un elemento non cambia quando cambiano il suo nome, il suo posto o lo stile, ed è unica nella mappa. Un luogo però può mancare, se l'autore toglie la città. Un'altra app può usarla per indicare un luogo. Vale finché non cambia uno dei cinque campi qui sopra.
 - **Disegno libero.** L'aspetto (tratti, colori, posizione automatica delle scritte) può cambiare fra una versione e l'altra dell'app senza che cambi `motore`.
 
 Il seme da solo non basta: con un `motore` diverso la geografia può cambiare. L'app contiene solo il motore attuale: apre comunque il file e avvisa.

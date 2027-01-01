@@ -59,8 +59,10 @@ Le app dello stesso account condividono l'origine `*.github.io`, quindi anche lo
 | 0.1 | Sei forme, due stili, zoom, salvataggio e apertura su file |
 | 0.2 | Nomi modificabili, città e scritte spostabili |
 | 0.3 | Formato dei dati stabile, documentato come contratto |
-| 0.4 | Lettura delle schede di Orbis Fictus e assegnazione ai luoghi |
-| Poi | Integrazione in Orbis Fictus (modifica da fare in quel repository) |
+| 0.4 | Città aggiunte, tolte e di importanza modificabile |
+| 0.5 | Correzioni dalle verifiche: Firefox, telefono, tastiera, contrasto |
+| 1.0 | Prima versione definitiva; da qui la geografia non cambia più senza un nuovo `MOTORE` |
+| Poi | Lettura delle schede di Orbis Fictus e assegnazione ai luoghi; integrazione in Orbis Fictus (modifica da fare in quel repository) |
 
 Fuori dal piano finché l'autore non lo chiede: mappe costruite attorno alle schede, mappe regionali ricavate dal planisfero, altre proiezioni, simulazioni climatiche, funzioni di IA.
 

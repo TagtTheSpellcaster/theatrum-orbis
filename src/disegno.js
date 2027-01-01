@@ -341,7 +341,7 @@ export const Disegno = (() => {
       const dove = e.modifica?.scritta, di = base.scritte.get(e.chiave), testo = testoDi(e, antica);
       if (e.tipo === 'citta' && !dove && (e.spostata || !di)) { cerca.push(e); continue; }
       if (!di && !dove) continue;
-      let s = di ?? scrittaLibera(e, t, antica);
+      let s = di && di.rango === e.rango ? di : scrittaLibera(e, t, antica);
       if (testo !== s.testo) s = rinomina(s, testo);
       if (dove) s = porta(s, e.tipo === 'citta' ? [e.x + dove[0], e.y + dove[1]] : dove);
       scritte.push(s);
@@ -430,7 +430,7 @@ export const Disegno = (() => {
     const poste = new Map(scritte.filter(s => s.chiave).map(s => [s.chiave, s]));
     const elementi = T.TIPI.flatMap(tipo => t[tipo]).filter(e => e.chiave).map(e => {
       const i = e.tipo === 'citta' ? e.i : -1;
-      return {chiave: e.chiave, tipo: e.tipo, nome: e.nome, originale: e.originale, centro: poste.has(e.chiave) ? centroScritta(poste.get(e.chiave)) : null, vicino: vicino(e, t),
+      return {chiave: e.chiave, tipo: e.tipo, nome: e.nome, originale: e.originale, centro: poste.has(e.chiave) ? centroScritta(poste.get(e.chiave)) : null, vicino: vicino(e, t), rango: e.rango, aggiunta: e.aggiunta === true,
         punto: i < 0 ? null : [e.x, e.y], avviso: i < 0 ? null : !t.terra(i) ? 'mare' : t.lago[i] ? 'lago' : null};
     });
     elementi.unshift({chiave: `titolo/${t.titoloOriginale}`, tipo: 'titolo', nome: t.titolo, originale: t.titoloOriginale, centro: null, vicino: null, punto: null, avviso: null});

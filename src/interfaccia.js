@@ -2,7 +2,7 @@
 import {VERSIONE, T} from './testi.js';
 import {Terreno} from './terreno.js';
 import {Disegno} from './disegno.js';
-import {nuovaMappa, conScelte, conModifica, cambiaGeografia, leggiMappa, scriviMappa, nomeFile, semeACaso, Storia, SEME_MASSIMO, NOME_MASSIMO} from './dati.js';
+import {nuovaMappa, conScelte, conModifica, conCitta, senzaCitta, cambiaGeografia, leggiMappa, scriviMappa, nomeFile, semeACaso, Storia, SEME_MASSIMO, NOME_MASSIMO} from './dati.js';
 import {adatta, limita, ingrandisci, sposta} from './vista.js';
 
 /** Crea un elemento; i figli di testo restano testo. */
@@ -90,7 +90,8 @@ const annunci = h('p', {role: 'status', class: 'nascosto'});
 
 const foglio = h('div', {id: 'foglio'});
 const attesa = h('p', {id: 'attesa', hidden: true}, T.disegno);
-const riquadro = h('div', {id: 'riquadro', tabindex: '0', role: 'group', 'aria-label': T.mappa}, foglio, attesa);
+const guida = h('p', {id: 'guida', hidden: true}, T.citta.guida);
+const riquadro = h('div', {id: 'riquadro', tabindex: '0', role: 'group', 'aria-label': T.mappa}, foglio, attesa, guida);
 
 function componiPagina() {
   document.body.append(
@@ -120,25 +121,59 @@ function scegli(chiave, parte) {
   const e = elemento();
   if (e) {
     if (!e.punto) scelto.parte = 'scritta'; else if (parte !== 'scritta' || !e.centro) scelto.parte = 'punto';
-    annunci.textContent = T.scelta(e.nome.trim() || e.originale);
+    annunci.textContent = T.scelta(e.nome.trim() || e.originale.trim() || T.senzaNome);
   }
   mostraPannello();
   mostraScelta();
 }
 
-const etichetta = e => e.nome === e.originale ? e.nome : T.era(e.nome.trim() || T.senzaNome, e.originale);
+const etichetta = e => e.aggiunta ? e.nome.trim() || T.senzaNome : e.nome === e.originale ? e.nome : T.era(e.nome.trim() || T.senzaNome, e.originale);
 const elenco = h('select', {onchange: () => scegli(elenco.value, 'punto')});
 const nome = h('input', {type: 'text', maxlength: NOME_MASSIMO, autocomplete: 'off', onchange: confermaNome, onkeydown: e => { if (e.key === 'Enter') confermaNome(); }});
 const dettagli = h('div', {class: 'colonna'});
 const orfane = h('p', {class: 'mut'});
 const togliTutto = bottone('', () => { fissaSpostamento(); if (storia.cambia({...storia.attuale, modifiche: {}})) aggiorna(); });
-const pannello = h('div', {class: 'colonna'}, h('label', {}, T.elemento, elenco), dettagli, orfane, togliTutto);
+const bottoneCitta = bottone(T.citta.aggiungi, () => posa(!inPosa));
+const tolte = h('div', {hidden: true});
+const pannello = h('div', {class: 'colonna'}, h('label', {}, T.elemento, elenco), dettagli, bottoneCitta, tolte, orfane, togliTutto);
 
 function rinominaScelto(testo) {
   const e = elemento(), v = testo.trim();
-  if (e && v !== e.nome) { fissaSpostamento(); modifica({nome: v === e.originale ? null : v}); }
+  if (e && v !== e.nome) { fissaSpostamento(); modifica({nome: !e.aggiunta && v === e.originale ? null : v}); }
 }
 function confermaNome() { rinominaScelto(nome.value); }
+
+/* ---------- città aggiunte e tolte ---------- */
+
+let inPosa = false; // il prossimo clic sulla mappa aggiunge una città
+function posa(si) {
+  inPosa = si;
+  if (si) { scegli(null); annunci.textContent = T.citta.guida; }
+  guida.hidden = !si;
+  riquadro.classList.toggle('posa', si);
+  bottoneCitta.textContent = si ? T.citta.rinuncia : T.citta.aggiungi;
+  if (si) riquadro.focus();
+}
+/** Aggiunge una città nel punto dato, in pixel del riquadro, e ne apre subito il nome. */
+async function aggiungiCitta(x, y) {
+  if (!carta || !vista) return;
+  fissaSpostamento();
+  posa(false);
+  const punto = arrotonda([Math.max(14, Math.min(carta.W - 14, (x - vista.x) / vista.k)), Math.max(14, Math.min(carta.H - 14, (y - vista.y) / vista.k))]);
+  const {mappa, chiave} = conCitta(storia.attuale, punto, Terreno.inventaNome(disegno.elementi.map(e => e.nome), semeACaso()));
+  storia.cambia(mappa);
+  scelto = {chiave, parte: 'punto'};
+  await aggiorna();
+  if (storia.attuale === mappa && scelto?.chiave === chiave) scriviSullaMappa();
+}
+function togliCitta() {
+  const e = elemento();
+  if (!e?.punto) return;
+  annullaSpostamento();
+  scelto = null;
+  if (storia.cambia(senzaCitta(storia.attuale, e.chiave))) aggiorna().then(() => { annunci.textContent = T.citta.tolta(e.nome.trim() || T.senzaNome); });
+  riquadro.focus({preventScroll: true});
+}
 
 /* ---------- nome scritto sulla mappa ---------- */
 
@@ -185,6 +220,16 @@ function collocaScrittura() {
   s.top = `${Math.max(4, Math.min(a - scrittura.offsetHeight - 4, r.top - q.top + (r.height - scrittura.offsetHeight) / 2))}px`;
 }
 
+function sceltaImportanza(e) {
+  const s = h('select', {id: 'importanza', onchange: () => {
+    fissaSpostamento();
+    const v = +s.value;
+    modifica({rango: v === terreno.citta.find(c => c.chiave === e.chiave)?.rango ? null : v});
+  }}, T.citta.ranghi.slice(0, terreno.mondo ? 2 : 3).map((t, k) => h('option', {value: k}, t)));
+  s.value = e.rango;
+  return h('label', {}, T.citta.importanza, s);
+}
+
 function mostraPannello() {
   const e = elemento(), tutti = disegno?.elementi ?? [], m = storia.attuale.modifiche, fatte = Object.keys(m).length, note = new Set(tutti.map(x => x.chiave));
   const ordine = new Intl.Collator('it');
@@ -195,6 +240,14 @@ function mostraPannello() {
   elenco.value = e?.chiave ?? '';
   togliTutto.hidden = !fatte;
   togliTutto.textContent = T.ripristinaTutto(fatte);
+  const via = carta?.tolte ?? [];
+  tolte.hidden = !via.length;
+  tolte.replaceChildren(h('h2', {}, T.citta.tolte), h('ul', {}, via.map(c => h('li', {}, bottone(c.nome.trim() || c.originale, () => {
+    fissaSpostamento();
+    scelto = {chiave: c.chiave, parte: 'punto'};
+    modifica({tolta: null});
+  }, {class: 'nudo'})))));
+  for (const c of via) note.add(c.chiave);
   const perse = tutti.length ? Object.keys(m).filter(k => !note.has(k)) : [];
   orfane.hidden = !perse.length;
   orfane.textContent = `${T.orfane}: ${perse.map(k => m[k].nome || k.slice(k.indexOf('/') + 1)).join(', ')}.`;
@@ -214,13 +267,18 @@ function mostraPannello() {
       r.checked = scelto.parte === k;
       return h('label', {class: 'spunta'}, r, t);
     })),
+    e.punto && sceltaImportanza(e),
     visibile && h('p', {class: 'mut'}, T.spostaAiuto),
-    h('div', {class: 'fila'}, sue.nome !== undefined && bottone(T.ripristinaNome, () => { fissaSpostamento(); modifica({nome: null}); }),
-      (sue.punto || sue.scritta) && bottone(T.ripristinaPosto, () => { annullaSpostamento(); modifica({punto: null, scritta: null}); })),
+    h('div', {class: 'fila'}, sue.nome !== undefined && !e.aggiunta && bottone(T.ripristinaNome, () => { fissaSpostamento(); modifica({nome: null}); }),
+      e.aggiunta ? sue.scritta && bottone(T.citta.nomeVicino, () => { annullaSpostamento(); modifica({scritta: null}); })
+        : (sue.punto || sue.scritta) && bottone(T.ripristinaPosto, () => { annullaSpostamento(); modifica({punto: null, scritta: null}); }),
+      e.punto && bottone(T.citta.togli, togliCitta)),
   ].flat().filter(Boolean);
+  const sceglieva = document.activeElement?.id === 'importanza';
   if (dettagli.firstChild !== campo) dettagli.replaceChildren(campo);
   while (campo.nextSibling) campo.nextSibling.remove();
   dettagli.append(...parti);
+  if (sceglieva) document.getElementById('importanza')?.focus();
 }
 
 /* L'elemento scelto sta in un secondo SVG sopra la mappa: mentre si sposta, la mappa non si ridisegna. */
@@ -419,12 +477,13 @@ function attivaZoom() {
   for (const fine of ['pointerup', 'pointercancel', 'lostpointercapture']) riquadro.addEventListener(fine, e => {
     if (!dita.delete(e.pointerId)) return;
     if (trascina) { trascina = false; if (fine === 'pointerup') fissaSpostamento(); else annullaSpostamento(); }
+    else if (tocco && !tocco.mosso && fine === 'pointerup' && inPosa) aggiungiCitta(...punto(e));
     else if (tocco && !tocco.mosso && fine === 'pointerup') scegli(tocco.s?.chiave, tocco.s?.parte);
     tocco = null;
   });
   riquadro.addEventListener('dblclick', e => {
     const s = sotto(e.clientX, e.clientY, 6);
-    if (!s) return;
+    if (!s || inPosa) return;
     if (s.chiave !== scelto?.chiave) scegli(s.chiave, s.parte);
     scriviSullaMappa();
   });
@@ -435,7 +494,10 @@ function attivaZoom() {
       muovi(-frecce[0] / 20, -frecce[1] / 20);
       clearTimeout(attesaTasti);
       attesaTasti = setTimeout(fissaSpostamento, 600);
-    } else if (e.key === 'Escape') scegli(null);
+    } else if (inPosa && e.key === 'Escape') posa(false);
+    else if (inPosa && e.key === 'Enter') aggiungiCitta(riquadro.clientWidth / 2, riquadro.clientHeight / 2);
+    else if (e.key === 'Escape') scegli(null);
+    else if (e.key === 'Delete' && elemento()?.punto) togliCitta();
     else if (e.key === 'Enter') scriviSullaMappa();
     else if (frecce) mostraVista(sposta(vista, ...frecce, misure()));
     else if (e.key === '+' || e.key === '=') zoomAlCentro(1.25);

@@ -74,3 +74,38 @@ test('un nome senza posto si può mettere a mano', () => {
 
 test('modifiche senza elemento: ignorate', () => assert.equal(disegna({'citta/Inesistente': {nome: 'x'}, '__proto__x': {punto: [1, 2]}}).svg, disegna({}).svg));
 test('ogni tipo ha un nome nell’interfaccia', () => { for (const k of ['titolo', ...Terreno.TIPI]) assert.ok(T.tipi[k], k); });
+
+for (const [forma, stile] of [['costa', 'antica'], ['planisfero', 'tolkien']]) test(`${forma}: aggiungere, togliere o cambiare importanza non muove il resto`, () => {
+  const t = Terreno.crea({seme: 'orbis', forma}), a = posti(Disegno.disegna(t, stile)), [via, , cambiata] = t.citta;
+  const u = Terreno.applica(t, {'citta/#abc': {nome: 'Porto', punto: [600, 420], rango: 2}, [via.chiave]: {tolta: true}, [cambiata.chiave]: {rango: 1}}), d = Disegno.disegna(u, stile), b = posti(d);
+  assert.deepEqual([...a].filter(([k, v]) => b.get(k) !== v).map(([k]) => k).filter(k => k !== cambiata.chiave), [via.chiave]);
+  assert.deepEqual([...b.keys()].filter(k => !a.has(k)), ['citta/#abc']);
+  const e = d.elementi.find(e => e.aggiunta);
+  assert.deepEqual([e.punto, e.nome, e.rango], [[600, 420], 'Porto', forma === 'costa' ? 2 : 1]);
+  assert.ok(e.centro && d.elementi.find(e => e.chiave === cambiata.chiave).centro);
+  assert.deepEqual(u.tolte.map(c => c.chiave), [via.chiave]);
+  assert.doesNotMatch(d.svg, /NaN|undefined|Infinity/);
+  assert.equal(t.citta[0], via, 'la geografia del seme non cambia');
+});
+
+test('le strade raggiungono una città aggiunta e lasciano una tolta', () => {
+  const c = t.citta.find(c => c.rango === 1 && t.strade.some(l => [l[0], l.at(-1)].some(p => Math.hypot(p[0] - c.x, p[1] - c.y) < 9)));
+  const tocca = (strade, x, y) => strade.some(l => [l[0], l.at(-1)].some(p => Math.hypot(p[0] - x, p[1] - y) < 9));
+  const i = [...Array(t.N).keys()].find(i => { const d = Math.hypot(t.px(i) - c.x, t.py(i) - c.y); return d > 50 && d < 70 && t.daMare[i] > 20 && t.rilievo[i] < .05 && t.massa(i) === c.massa && !t.lago[i] && !tocca(t.strade, t.px(i), t.py(i)); });
+  const u = Terreno.applica(t, {'citta/#abc': {nome: 'Porto', punto: [t.px(i), t.py(i)]}});
+  assert.ok(tocca(u.strade, t.px(i), t.py(i)));
+  assert.ok(!tocca(Terreno.applica(t, {[c.chiave]: {tolta: true}}).strade, c.x, c.y));
+});
+
+test('tutte le città tolte, città senza posto o senza nome', () => {
+  const nessuna = disegna(Object.fromEntries(t.citta.map(c => [c.chiave, {tolta: true}])));
+  assert.ok(!nessuna.elementi.some(e => e.punto));
+  assert.doesNotMatch(nessuna.svg, /NaN|undefined/);
+  assert.equal(disegna({'citta/#a': {nome: 'x'}}).svg, disegna({}).svg);
+  assert.equal(disegna({'citta/#a': {punto: [600, 420]}}).elementi.find(e => e.aggiunta).centro, null);
+});
+
+test('il nome proposto è nuovo', () => {
+  const noti = t.citta.map(c => c.nome);
+  for (let k = 0; k < 50; k++) assert.ok(!noti.includes(Terreno.inventaNome(noti, k)));
+});

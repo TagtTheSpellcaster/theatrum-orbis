@@ -17,7 +17,9 @@ test('contratto: l’esempio si legge, si riscrive uguale e trova i suoi element
   assert.deepEqual(JSON.parse(scriviMappa(mappa)), JSON.parse(esempio));
   assert.deepEqual({...mappa, modifiche: {}}, nuovaMappa());
   const t = Terreno.crea(mappa), chiavi = new Set([...t.citta, ...t.catene].map(e => e.chiave));
-  for (const k of Object.keys(mappa.modifiche)) assert.ok(chiavi.has(k), k);
+  for (const k of Object.keys(mappa.modifiche)) assert.ok(k.startsWith(Terreno.AGGIUNTA) || chiavi.has(k), k);
+  const u = Terreno.applica(t, mappa.modifiche);
+  assert.ok(u.citta.some(c => c.nome === 'Porto Lungo' && c.rango === 2) && !u.citta.some(c => c.nome === 'Korolne'));
 });
 
 test('contratto: campi, valori e limiti sono quelli del codice', () => {

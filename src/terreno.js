@@ -516,17 +516,37 @@ export const Terreno = (() => {
       ...gruppi, creste, paludi, strade, tracciaStrade, massa: i => masse.di[i], titoloOriginale: titolo, mondo, scala, ghiacci, cartiglio, rosa, nelTitolo, rumore, dettaglio, contorni};
   }
 
-  /** Una copia della geografia con nomi e città cambiati a mano; `origine` resta quella del seme. */
+  /** Un nome inventato che non somiglia a quelli già presenti. */
+  function inventaNome(presenti, seme) {
+    const nome = creaNomi(creaCaso(`${seme}/nome`)), inizi = new Set(presenti.map(n => n.slice(0, 4)));
+    for (let k = 0; k < 200; k++) { const n = nome(); if (!inizi.has(n.slice(0, 4))) return n; }
+    return nome();
+  }
+
+  /** Le città aggiunte a mano hanno una chiave che nessun nome inventato può avere. */
+  const AGGIUNTA = 'citta/#';
+
+  /** Una copia della geografia con nomi e città cambiati a mano; `origine` resta quella del seme, `tolte` sono le città eliminate. */
   function applica(t, modifiche = {}) {
     if (!Object.keys(modifiche).length) return t;
     const di = chiave => chiave && Object.hasOwn(modifiche, chiave) ? modifiche[chiave] : null;
     const copia = e => { const m = di(e.chiave); return m ? {...e, nome: m.nome ?? e.nome, modifica: m} : e; };
     const nuovo = {...t, origine: t, titolo: di(`titolo/${t.titolo}`)?.nome ?? t.titolo};
     for (const tipo of TIPI) nuovo[tipo] = t[tipo].map(copia);
-    for (const c of nuovo.citta) if (c.modifica?.punto) { [c.x, c.y] = c.modifica.punto; c.i = t.cella(c.x, c.y); c.massa = t.massa(c.i); c.spostata = true; }
-    if (nuovo.citta.some(c => c.spostata)) nuovo.strade = t.tracciaStrade(nuovo.citta);
+    for (const [chiave, m] of Object.entries(modifiche)) if (chiave.startsWith(AGGIUNTA) && m.punto)
+      nuovo.citta.push({tipo: 'citta', chiave, nome: m.nome ?? '', originale: m.nome ?? '', rango: 1, modifica: m, aggiunta: true});
+    nuovo.tolte = nuovo.citta.filter(c => c.modifica?.tolta);
+    nuovo.citta = nuovo.citta.filter(c => !c.modifica?.tolta);
+    for (const c of nuovo.citta) {
+      const {punto, rango} = c.modifica ?? {};
+      if (punto) { [c.x, c.y] = punto; c.i = t.cella(c.x, c.y); c.massa = t.massa(c.i); }
+      const r = Math.min(rango ?? c.rango, t.mondo ? 1 : 2);
+      c.spostata = Boolean(punto) || r !== c.rango; // il suo nome cerca un posto nuovo
+      c.rango = r;
+    }
+    if (nuovo.tolte.length || nuovo.citta.some(c => c.spostata)) nuovo.strade = t.tracciaStrade(nuovo.citta);
     return nuovo;
   }
 
-  return {crea, applica, TIPI, creaCaso, contorni, Ovale, FORME, media};
+  return {crea, applica, inventaNome, AGGIUNTA, TIPI, creaCaso, contorni, Ovale, FORME, media};
 })();

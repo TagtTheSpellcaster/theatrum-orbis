@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {nuovaMappa, conScelte, conModifica, leggiMappa, scriviMappa, nomeFile, semeACaso, Storia} from '../src/dati.js';
+import {nuovaMappa, conScelte, conModifica, conCitta, senzaCitta, leggiMappa, scriviMappa, nomeFile, semeACaso, Storia} from '../src/dati.js';
 import {T} from '../src/testi.js';
 
 test('scrivere e rileggere dà la stessa mappa', () => {
@@ -58,6 +58,17 @@ test('modifiche rovinate: si tiene il resto e si segnala', () => {
   assert.deepEqual(corretti, ['modifiche']);
   assert.ok(T.file.campi.modifiche);
   assert.deepEqual(leggi([]).corretti, ['modifiche']);
+});
+
+test('città aggiunte e tolte: si scrivono, si rileggono, si eliminano', () => {
+  const {mappa: a, chiave} = conCitta(nuovaMappa(), [10, 20], 'Porto');
+  assert.match(chiave, /^citta\/#[a-z0-9]{6}$/);
+  const b = senzaCitta(conModifica(a, chiave, {rango: 0}), 'citta/Tarovan');
+  assert.deepEqual(b.modifiche, {[chiave]: {nome: 'Porto', punto: [10, 20], rango: 0}, 'citta/Tarovan': {tolta: true}});
+  assert.deepEqual(leggiMappa(scriviMappa(b)), {mappa: b, corretti: [], altroMotore: false});
+  assert.deepEqual(conModifica(senzaCitta(b, chiave), 'citta/Tarovan', {tolta: null}), nuovaMappa());
+  const rotta = leggiMappa(JSON.stringify({...nuovaMappa(), modifiche: {a: {rango: 3, tolta: false}, b: {rango: 2}}}));
+  assert.deepEqual([rotta.mappa.modifiche, rotta.corretti], [{b: {rango: 2}}, ['modifiche']]);
 });
 
 test('annulla e ripeti', () => {

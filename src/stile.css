@@ -39,9 +39,11 @@ main{flex:1;min-height:0;display:grid;grid-template-columns:240px minmax(0,1fr);
 #foglio{position:absolute;left:0;top:0;transform-origin:0 0}
 #foglio.mosso{will-change:transform}
 #foglio svg{display:block}
-#attesa{position:absolute;left:50%;top:12px;transform:translateX(-50%);margin:0;padding:6px 14px;max-width:90%;background:var(--pan);border:1px solid var(--bordo);border-radius:6px}
+#attesa,#guida{position:absolute;left:50%;top:12px;transform:translateX(-50%);margin:0;padding:6px 14px;max-width:90%;background:var(--pan);border:1px solid var(--bordo);border-radius:6px}
 #foglio svg{position:absolute;left:0;top:0}
 #foglio [data-k]{cursor:pointer}
+#riquadro.posa,#riquadro.posa [data-k]{cursor:crosshair}
+#guida{pointer-events:none;width:max-content;font-size:13px}
 #foglio .via{visibility:hidden}
 #scrittura{position:absolute;z-index:1;padding:2px 8px;text-align:center;background:#faf4e2;color:#221d18;border:2px solid #2b62b8;user-select:text;font-family:'Palatino Linotype','Book Antiqua',Palatino,'URW Palladio L',serif}
 #scrittura::placeholder{color:#625f58}

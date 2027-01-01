@@ -1,5 +1,13 @@
 # Modifiche
 
+## 0.4.0 – 2027-01-01
+
+- Si possono aggiungere città, con un clic sulla mappa o da tastiera. Nascono con un nome inventato, subito modificabile.
+- Si possono togliere le città, anche con `Canc`, e rimettere quelle della geografia.
+- Di ogni città si può scegliere l'importanza: grande, media o piccola.
+- Le strade si adattano alle città aggiunte e tolte; il resto della mappa resta fermo.
+- Nel formato, le modifiche hanno i campi facoltativi `rango` e `tolta` e le chiavi `citta/#…`. I file precedenti si aprono come prima.
+
 ## 0.3.0 – 2027-01-01
 
 - Il formato dei file è stabile e documentato come contratto in `FORMATO.md`. I file della 0.1 e della 0.2 si aprono come prima.
