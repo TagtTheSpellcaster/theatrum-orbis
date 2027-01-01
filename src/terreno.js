@@ -30,13 +30,14 @@ export const Terreno = (() => {
   function creaRumore(caso) {
     const p = Array.from({length: 256}, (_, i) => i);
     for (let i = 255; i > 0; i--) { const j = Math.floor(caso() * (i + 1)); [p[i], p[j]] = [p[j], p[i]]; }
-    const g = Array.from({length: 256}, () => { const a = caso() * 2 * Math.PI; return [cos(a), sin(a)]; });
+    const gx = new Float64Array(256), gy = new Float64Array(256);
+    for (let i = 0; i < 256; i++) { const a = caso() * 2 * Math.PI; gx[i] = cos(a); gy[i] = sin(a); }
     const s = t => t * t * t * (t * (t * 6 - 15) + 10);
     const base = (x, y) => {
       const X = Math.floor(x), Y = Math.floor(y), u = x - X, v = y - Y;
-      const d = (i, j) => { const q = g[p[(p[X + i & 255] + Y + j) & 255]]; return q[0] * (u - i) + q[1] * (v - j); };
-      const a = s(u), b = s(v);
-      return ((d(0, 0) * (1 - a) + d(1, 0) * a) * (1 - b) + (d(0, 1) * (1 - a) + d(1, 1) * a) * b) * 1.5;
+      const sinistra = p[X & 255] + Y, destra = p[X + 1 & 255] + Y, a = s(u), b = s(v);
+      const n = p[sinistra & 255], m = p[destra & 255], k = p[sinistra + 1 & 255], l = p[destra + 1 & 255]; // i quattro angoli della maglia
+      return (((gx[n] * u + gy[n] * v) * (1 - a) + (gx[m] * (u - 1) + gy[m] * v) * a) * (1 - b) + ((gx[k] * u + gy[k] * (v - 1)) * (1 - a) + (gx[l] * (u - 1) + gy[l] * (v - 1)) * a) * b) * 1.5;
     };
     return (x, y, ottave = 1) => {
       let t = 0, k = 1, somma = 0;
@@ -49,12 +50,14 @@ export const Terreno = (() => {
   function creaRumoreSfera(caso) {
     const p = Array.from({length: 256}, (_, i) => i);
     for (let i = 255; i > 0; i--) { const j = Math.floor(caso() * (i + 1)); [p[i], p[j]] = [p[j], p[i]]; }
-    const g = Array.from({length: 256}, () => { const z = caso.tra(-1, 1), a = caso() * 2 * Math.PI, q = Math.sqrt(1 - z * z); return [q * cos(a), q * sin(a), z]; });
+    const gx = new Float64Array(256), gy = new Float64Array(256), gz = new Float64Array(256);
+    for (let i = 0; i < 256; i++) { const z = caso.tra(-1, 1), a = caso() * 2 * Math.PI, q = Math.sqrt(1 - z * z); gx[i] = q * cos(a); gy[i] = q * sin(a); gz[i] = z; }
     const s = t => t * t * t * (t * (t * 6 - 15) + 10), tra = (a, b, t) => a + (b - a) * t;
     const base = (x, y, z) => {
       const X = Math.floor(x), Y = Math.floor(y), Z = Math.floor(z), u = x - X, v = y - Y, w = z - Z, a = s(u), b = s(v);
-      const d = (i, j, k) => { const q = g[p[(p[(p[X + i & 255] + Y + j) & 255] + Z + k) & 255]]; return q[0] * (u - i) + q[1] * (v - j) + q[2] * (w - k); };
-      const piano = k => tra(tra(d(0, 0, k), d(1, 0, k), a), tra(d(0, 1, k), d(1, 1, k), a), b);
+      const A = p[X & 255] + Y, B = p[X + 1 & 255] + Y, A0 = p[A & 255] + Z, A1 = p[A + 1 & 255] + Z, B0 = p[B & 255] + Z, B1 = p[B + 1 & 255] + Z;
+      const d = (n, x, y, z) => gx[n] * x + gy[n] * y + gz[n] * z; // un angolo del cubo
+      const piano = k => tra(tra(d(p[A0 + k & 255], u, v, w - k), d(p[B0 + k & 255], u - 1, v, w - k), a), tra(d(p[A1 + k & 255], u, v - 1, w - k), d(p[B1 + k & 255], u - 1, v - 1, w - k), a), b);
       return tra(piano(0), piano(1), s(w)) * 1.5;
     };
     return ([x, y, z], f, ottave) => {
@@ -145,11 +148,18 @@ export const Terreno = (() => {
     }
   }
 
+  /** Un campo con il valore di ogni cella. */
+  function riempi(valore, Tipo = Float32Array) {
+    const c = new Tipo(N);
+    for (let i = 0; i < N; i++) c[i] = valore(i);
+    return c;
+  }
+
   function perVicini(i, fn) {
     const x = i % NX, y = (i - x) / NX;
-    for (const [a, b] of VICINI) {
-      const X = x + a, Y = y + b;
-      if (X >= 0 && Y >= 0 && X < NX && Y < NY) fn(Y * NX + X, a && b ? 1.4142 : 1);
+    for (let n = 0; n < 8; n++) {
+      const X = x + VICINI[n][0], Y = y + VICINI[n][1];
+      if (X >= 0 && Y >= 0 && X < NX && Y < NY) fn(Y * NX + X, n > 3 ? 1.4142 : 1); // gli ultimi quattro sono in diagonale
     }
   }
 
@@ -172,7 +182,7 @@ export const Terreno = (() => {
     };
     for (let x = 0; x < NX; x++) riga(x, NX, NY);
     for (let y = 0; y < NY; y++) riga(y * NX, 1, NX);
-    return Float32Array.from(d, q => Math.min(5000, Math.sqrt(q) * P));
+    return riempi(i => Math.min(5000, Math.sqrt(d[i]) * P));
   }
 
   function componenti(vale) {
@@ -190,7 +200,8 @@ export const Terreno = (() => {
   /** Contorni chiusi del campo al livello 0; oltre il bordo il campo vale meno di zero. */
   function contorni(campo) {
     const nx = NX + 2, ny = NY + 2, v = (x, y) => x < 1 || y < 1 || x > NX || y > NY ? -.02 : campo[(y - 1) * NX + x - 1];
-    const dopo = new Map(), punti = new Map();
+    const dopo = new Map(), punti = new Map(), emerso = new Uint8Array(nx * ny);
+    for (let i = 0; i < N; i++) if (campo[i] > 0) emerso[(Math.floor(i / NX) + 1) * nx + i % NX + 1] = 1;
     const lato = (x1, y1, x2, y2) => {
       const k = x1 < x2 || y1 < y2 ? (y1 * nx + x1) * 2 + (x1 === x2 ? 1 : 0) : (y2 * nx + x2) * 2 + (x1 === x2 ? 1 : 0);
       if (!punti.has(k)) {
@@ -200,7 +211,9 @@ export const Terreno = (() => {
       return k;
     };
     for (let y = 0; y < ny - 1; y++) for (let x = 0; x < nx - 1; x++) {
-      const q = [[x, y], [x + 1, y], [x + 1, y + 1], [x, y + 1]], s = q.map(c => v(...c) > 0);
+      const c = y * nx + x, s = [emerso[c], emerso[c + 1], emerso[c + nx + 1], emerso[c + nx]], quanti = s[0] + s[1] + s[2] + s[3];
+      if (!quanti || quanti === 4) continue; // quasi tutte le celle: qui il contorno non passa
+      const q = [[x, y], [x + 1, y], [x + 1, y + 1], [x, y + 1]];
       // ogni segmento va da un'uscita a un'entrata, girando in senso orario attorno alla parte positiva
       const esce = [], entra = [];
       for (let i = 0; i < 4; i++) {
@@ -298,7 +311,7 @@ export const Terreno = (() => {
 
     // catene montuose: linee di cresta, non macchie
     const cm = caso('monti'), catene = [], creste = [], rilievo = new Float32Array(N);
-    const lontano = (x, y, senza) => Math.min(999, ...creste.filter(p => p.catena !== senza).map(p => hypot(p.x - x, p.y - y)));
+    const lontano = (x, y, senza) => { let d = 999; for (const p of creste) if (p.catena !== senza) d = Math.min(d, hypot(p.x - x, p.y - y)); return d; };
     const prevale = cm.tra(-.5, .5) + (costiera ? Math.PI / 2 : 0);
     for (let n = 0; n < (mondo ? montagne * 2 : montagne); n++) {
       let meglio = null;
@@ -409,11 +422,9 @@ export const Terreno = (() => {
     const adatto = i => terra(i) && !gelo(i) && daMare[i] > 9 && rilievo[i] < .2 && !lago[i] && !palude[i];
     const verde = i => rumore(px(i) / 190 + 30, py(i) / 190 + 30, 3) + .12 * dettaglio(px(i) / 22, py(i) / 22)
       - (mondo ? .45 * exp(-quad((Math.abs(latitudine(i)) - 24) / 9)) + (Math.abs(latitudine(i)) > 66 ? .4 : 0) : 0); // rado presso i tropici e i poli
-    const valori = [];
-    for (let i = 0; i < N; i++) if (adatto(i)) valori.push(verde(i));
-    valori.sort((a, b) => b - a);
+    const verdi = riempi(i => adatto(i) ? verde(i) : -Infinity, Float64Array), valori = verdi.filter(v => v > -Infinity).sort().reverse();
     const limite = foreste ? valori[Math.floor(valori.length * foreste * .034)] : Infinity;
-    const selve = componenti(i => adatto(i) && verde(i) > limite).gruppi.filter(g => g.length > 45).sort((a, b) => b.length - a.length);
+    const selve = componenti(i => verdi[i] > limite).gruppi.filter(g => g.length > 45).sort((a, b) => b.length - a.length);
     const bosco = new Uint8Array(N);
     for (const g of selve) for (const i of g) bosco[i] = 1;
     const colle = i => !mondo && terra(i) && !bosco[i] && !lago[i] && !palude[i] && !fiume[i] && daMare[i] > 12 && (rilievo[i] > .07 && rilievo[i] < .3 || rumore(px(i) / 110 + 80, py(i) / 110, 2) > .42);
@@ -455,13 +466,14 @@ export const Terreno = (() => {
 
     // territori: crescono dalle capitali, frenati da monti e fiumi
     const capitali = citta.filter(c => !c.rango), stato = new Int32Array(N).fill(-1), costo = new Float64Array(N).fill(Infinity), q = new Coda();
+    const ostacolo = riempi(j => terra(j) ? 1 + rilievo[j] * 14 + (fiume[j] && portata[j] > 900 ? 5 : 0) + .6 * dettaglio(px(j) / 50, py(j) / 50, 2) : mondo ? 7 : 2.5, Float64Array);
     capitali.forEach((c, s) => { costo[c.i] = 0; stato[c.i] = s; q.metti(c.i, 0); });
     while (!q.vuota) {
       const i = q.togli();
       if (visto[i] === 2) continue;
       visto[i] = 2;
       perVicini(i, (j, l) => {
-        const k = costo[i] + l * (terra(j) ? 1 + rilievo[j] * 14 + (fiume[j] && portata[j] > 900 ? 5 : 0) + .6 * dettaglio(px(j) / 50, py(j) / 50, 2) : mondo ? 7 : 2.5);
+        const k = costo[i] + l * ostacolo[j];
         if (k < costo[j]) { costo[j] = k; stato[j] = stato[i]; q.metti(j, k); }
       });
     }
@@ -469,6 +481,7 @@ export const Terreno = (() => {
     for (let i = 0; i < N; i++) if (gelo(i)) stato[i] = -1;
 
     // strade: collegano i centri della stessa terra, aggirando i monti
+    const fatica = new Float64Array(N); // costo di passare da una cella, calcolato la prima volta che serve: vale sempre più di 0
     const tracciaStrade = citta => {
       const strade = [], via = new Map(), lega = citta.map((_, i) => i), capo = i => lega[i] === i ? i : capo(lega[i]);
       const coppie = [];
@@ -485,7 +498,7 @@ export const Terreno = (() => {
           chiuse.add(i);
           perVicini(i, (j, l) => {
             if (!terra(j) || lago[j] || daMare[j] < 5 && j !== meta.i) return;
-            const c = k.get(i) + l * (via.has(j) ? .45 : 1 + rilievo[j] * 22 + (fiume[j] ? 2.5 : 0) + (bosco[j] ? .6 : 0) + (palude[j] ? .8 : 0) + .5 * Math.abs(dettaglio(px(j) / 40, py(j) / 40)));
+            const c = k.get(i) + l * (via.has(j) ? .45 : fatica[j] ||= 1 + rilievo[j] * 22 + (fiume[j] ? 2.5 : 0) + (bosco[j] ? .6 : 0) + (palude[j] ? .8 : 0) + .5 * Math.abs(dettaglio(px(j) / 40, py(j) / 40)));
             if (c < (k.get(j) ?? Infinity)) { k.set(j, c); da.set(j, i); r.metti(j, c + .45 * hypot(px(j) - meta.x, py(j) - meta.y) / P); }
           });
         }
@@ -560,5 +573,5 @@ export const Terreno = (() => {
     return nuovo;
   }
 
-  return {crea, applica, inventaNome, AGGIUNTA, TIPI, creaCaso, contorni, Ovale, FORME, media};
+  return {crea, applica, inventaNome, AGGIUNTA, TIPI, creaCaso, contorni, riempi, Ovale, FORME, media};
 })();

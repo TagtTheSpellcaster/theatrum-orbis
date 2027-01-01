@@ -94,14 +94,21 @@ export const Disegno = (() => {
 
   /* ---------- nomi ---------- */
 
-  const arco = (a, b, c, n = 24) => Array.from({length: n + 1}, (_, i) => {
-    const s = i / n, k = [2 * b[0] - (a[0] + c[0]) / 2, 2 * b[1] - (a[1] + c[1]) / 2];
-    return [0, 1].map(d => (1 - s) * (1 - s) * a[d] + 2 * s * (1 - s) * k[d] + s * s * c[d]);
-  });
-  const fascia = (l, corpo) => l.flatMap(([x, y], i) => {
-    const [a, b] = [l[Math.max(0, i - 1)], l[Math.min(l.length - 1, i + 1)]], m = hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = (b[1] - a[1]) / m, ny = -(b[0] - a[0]) / m;
-    return [-.15, .15, .45, .8].map(k => [x + nx * k * corpo, y + ny * k * corpo]);
-  });
+  function arco(a, b, c, n = 24) {
+    const l = [], kx = 2 * b[0] - (a[0] + c[0]) / 2, ky = 2 * b[1] - (a[1] + c[1]) / 2;
+    for (let i = 0; i <= n; i++) { const s = i / n, u = (1 - s) * (1 - s), v = 2 * s * (1 - s), w = s * s; l.push([u * a[0] + v * kx + w * c[0], u * a[1] + v * ky + w * c[1]]); }
+    return l;
+  }
+  /* Le aree da occupare o da valutare sono elenchi piatti x, y, x, y…: se ne provano decine di migliaia per ogni mappa. */
+  const ALTEZZE = [-.15, .15, .45, .8];
+  function fascia(l, corpo) {
+    const punti = [];
+    for (let i = 0; i < l.length; i++) {
+      const a = l[Math.max(0, i - 1)], b = l[Math.min(l.length - 1, i + 1)], m = hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = (b[1] - a[1]) / m, ny = -(b[0] - a[0]) / m;
+      for (let j = 0; j < 4; j++) punti.push(l[i][0] + nx * ALTEZZE[j] * corpo, l[i][1] + ny * ALTEZZE[j] * corpo);
+    }
+    return punti;
+  }
 
   /** Le celle già occupate e il costo di scrivere su quelle libere. */
   function creaPosti(t, antica) {
@@ -110,17 +117,18 @@ export const Disegno = (() => {
     for (let i = 0; i < N; i++) peso[i] = (t.rilievo[i] > .2 ? 3 : t.rilievo[i] > .1 ? .6 : 0) + (t.bosco[i] ? .25 : 0) + (t.terra(i) ? t.daMare[i] < 6 ? 2 : 0 : t.daTerra[i] < 6 ? 1.5 : 0);
     for (const l of t.strade) for (const p of l) segna(...p, .7);
     for (const f of t.fiumi) for (const p of f.punti) segna(p[0], p[1], 1);
-    const occupa = punti => { for (const [x, y] of punti) occupato[cella(x, y)] = 1; };
-    const riquadro = (x, y, w, h) => { const l = []; for (let b = y; b < y + h + P; b += P) for (let a = x; a < x + w + P; a += P) l.push([Math.min(a, x + w), Math.min(b, y + h)]); return l; };
+    const occupa = punti => { for (let n = 0; n < punti.length; n += 2) occupato[cella(punti[n], punti[n + 1])] = 1; };
+    const riquadro = (x, y, w, h) => { const l = []; for (let b = y; b < y + h + P; b += P) for (let a = x; a < x + w + P; a += P) l.push(Math.min(a, x + w), Math.min(b, y + h)); return l; };
     const costo = (punti, extra) => {
       let s = 0;
-      for (const [x, y] of punti) {
+      for (let n = 0; n < punti.length; n += 2) {
+        const x = punti[n], y = punti[n + 1];
         if (!t.dentro(x, y, 22)) return Infinity;
         const i = cella(x, y);
         if (occupato[i]) return Infinity;
         s += peso[i] + (extra ? extra(i) : 0);
       }
-      return s / punti.length;
+      return s / (punti.length / 2);
     };
     occupa(riquadro(t.cartiglio.x, t.cartiglio.y, t.cartiglio.w, t.cartiglio.h));
     occupa(riquadro(t.rosa.x - t.rosa.r, t.rosa.y - t.rosa.r * 1.4, t.rosa.r * 2, t.rosa.r * 2.4));
@@ -261,8 +269,10 @@ export const Disegno = (() => {
       for (const corpo of mondo ? [24, 21, 18, 15, 12.5] : n ? [20, 17, 14] : [34, 29, 24, 20, 16]) {
         const spazio = corpo * .18, w = larghezza(testo, corpo, spazio) * 1.04;
         for (let y = 60; y < H - 40; y += 12) for (let x = 30; x < W - w - 30; x += 14) {
+          // se comincia ben dentro la terra, o accanto a un altro mare, non serve provarlo
+          if (t.terra(cella(x, y)) && t.daMare[cella(x, y)] > corpo || !fatti.every(q => hypot(x + w / 2 - q[0], y - q[1]) > (mondo ? 250 : 380))) continue;
           const g = arco([x, y], [x + w / 2, y - w * .05], [x + w, y]), k = costo(fascia(g, corpo), i => t.terra(i) ? 99 : Math.max(0, 1 - t.daTerra[i] / 40));
-          if (k < .35 && fatti.every(q => hypot(x + w / 2 - q[0], y - q[1]) > (mondo ? 250 : 380)) && (!meglio || k < meglio.k)) meglio = {k, g, corpo, spazio};
+          if (k < .35 && (!meglio || k < meglio.k)) meglio = {k, g, corpo, spazio};
         }
         if (meglio) break;
       }
@@ -411,7 +421,11 @@ export const Disegno = (() => {
   /** Il contorno di ciò che nel campo è positivo; `volte` ammorbidisce le maschere a gradino. */
   function sagoma(t, campo, volte) {
     let c = campo;
-    for (let k = 0; k < volte; k++) c = c.map((v, i) => i < t.NX || i >= t.N - t.NX ? v : (v * 2 + c[i - 1] + c[i + 1] + c[i - t.NX] + c[i + t.NX]) / 6);
+    for (let k = 0; k < volte; k++) {
+      const prima = c, {NX, N} = t;
+      c = prima.slice();
+      for (let i = NX; i < N - NX; i++) c[i] = (prima[i] * 2 + prima[i - 1] + prima[i + 1] + prima[i - NX] + prima[i + NX]) / 6;
+    }
     return t.contorni(c).map(l => chiusa(ammorbidisci(l))).join('');
   }
 
@@ -428,7 +442,7 @@ export const Disegno = (() => {
         usi[tinte[n]]++;
       });
     }
-    return t.stati.map((_, n) => ({d: sagoma(t, Float32Array.from({length: N}, (_, i) => t.stato[i] === n ? .5 : -.5), 2), tinta: tinte[n]}));
+    return t.stati.map((_, n) => ({d: sagoma(t, T.riempi(i => t.stato[i] === n ? .5 : -.5), 2), tinta: tinte[n]}));
   }
 
   /** I fiumi, più larghi verso la foce. */
@@ -496,7 +510,7 @@ export const Disegno = (() => {
       const {x, y} = t.rosa;
       if (mondo) sotto.push(`<path d="${ovale(0)}" fill="#cbc7a4"/>`);
       let rombi = '';
-      for (let k = 0; k < 32; k++) { const a = k * Math.PI / 16; rombi += `M${n1(x)} ${n1(y)}L${n1(x + cos(a) * 1600)} ${n1(y + sin(a) * 1600)}`; }
+      if (!mondo) for (let k = 0; k < 32; k++) { const a = k * Math.PI / 16; rombi += `M${n1(x)} ${n1(y)}L${n1(x + cos(a) * 1600)} ${n1(y + sin(a) * 1600)}`; }
       if (!mondo) sotto.push(`<path d="${rombi}" stroke="${st.rosso}" stroke-width=".5" stroke-opacity=".28" fill="none"/>`);
       // tratteggio orizzontale d'incisione lungo la costa
       let tratti = '';

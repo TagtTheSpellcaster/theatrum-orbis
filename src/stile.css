@@ -38,9 +38,8 @@ main{flex:1;min-height:0;display:grid;grid-template-columns:240px minmax(0,1fr);
 #riquadro:active{cursor:grabbing}
 #foglio{position:absolute;left:0;top:0;transform-origin:0 0}
 #foglio.mosso{will-change:transform}
-#foglio svg{display:block}
 #attesa,#guida{position:absolute;left:50%;top:12px;transform:translateX(-50%);margin:0;padding:6px 14px;max-width:90%;background:var(--pan);border:1px solid var(--bordo);border-radius:6px}
-#foglio svg{position:absolute;left:0;top:0}
+#foglio svg{display:block;position:absolute;left:0;top:0}
 #foglio [data-k]{cursor:pointer}
 #riquadro.posa,#riquadro.posa [data-k]{cursor:crosshair}
 #guida{pointer-events:none;width:max-content;font-size:13px}

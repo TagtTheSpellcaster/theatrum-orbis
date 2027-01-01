@@ -66,7 +66,12 @@ async function cambia(scelte) {
   }
   if (storia.cambia(conScelte(mappa, scelte))) aggiorna();
 }
-function passo(verso) { fissaSpostamento(); storia[verso](); aggiorna(); }
+function passo(verso) {
+  fissaSpostamento();
+  if (!(verso === 'annulla' ? storia.annullabile : storia.ripetibile)) return;
+  storia[verso]();
+  aggiorna();
+}
 const forma = h('select', {onchange: () => cambia({forma: forma.value})}, Object.entries(Terreno.FORME).map(([k, n]) => h('option', {value: k}, n)));
 const stili = Object.entries(T.stili).map(([k, n]) => {
   const scelta = h('input', {type: 'radio', name: 'stile', value: k, onchange: () => cambia({stile: k})});
@@ -124,6 +129,7 @@ const elemento = () => disegno?.elementi.find(e => e.chiave === scelto?.chiave) 
 const modifica = cambi => { if (storia.cambia(conModifica(storia.attuale, scelto.chiave, cambi))) aggiorna(); };
 
 function scegli(chiave, parte) {
+  chiudiScrittura(true, false); // su uno schermo tattile il campo perde il cursore solo dopo, e il nome andrebbe all'elemento sbagliato
   fissaSpostamento();
   scelto = chiave ? {chiave, parte, voluta: parte} : null;
   const e = elemento();
@@ -235,7 +241,7 @@ function apriMenu(x, y) {
 
 /* ---------- nome scritto sulla mappa ---------- */
 
-let scrittura = null; // il campo aperto sopra la scritta
+let scrittura = null, chiudiScrittura = () => {}; // il campo aperto sopra la scritta
 function scriviSullaMappa() {
   const e = elemento();
   if (!e || scrittura) return;
@@ -257,6 +263,7 @@ function scriviSullaMappa() {
     }});
   campo.value = e.nome;
   scrittura = campo;
+  chiudiScrittura = chiudi;
   strato?.remove();
   strato = null;
   for (const x of segni(e.chiave)) if (!('punto' in x.dataset)) x.classList.add('via');

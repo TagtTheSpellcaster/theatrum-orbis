@@ -1,5 +1,11 @@
 # Modifiche
 
+## 1.0.1 – 2027-01-01
+
+- Le mappe si creano e si ridisegnano più in fretta, soprattutto cambiando stile e nello stile fantascientifico. Geografia e disegni sono identici a quelli della 1.0.0.
+- Su uno schermo tattile, toccare un altro elemento mentre si scrive un nome sulla mappa non dà più quel nome all'elemento sbagliato.
+- `Ctrl+Z` senza nulla da annullare non ridisegna più la mappa.
+
 ## 1.0.0 – 2027-01-01
 
 Prima versione definitiva. Le funzioni sono quelle della 0.8.0.

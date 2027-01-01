@@ -3,7 +3,7 @@ import {Calcolo} from './calcolo.js';
 import {Terreno} from './terreno.js';
 
 export const Futuro = (() => {
-  const {sin, cos, quad} = Calcolo, O = Terreno.Ovale, RAD = Math.PI / 180;
+  const {sin, cos, quad} = Calcolo, {riempi} = Terreno, O = Terreno.Ovale, RAD = Math.PI / 180;
   const STILE = {
     nome: 'Fantascientifica', carta: '#06121d', mare: '#071a2a', inchiostro: '#d5f1fb', rosso: '#ffb653', strada: '#ffb653', luce: '#58dcf5', terra: '#0f3040', bosco: '#57d99a', gelo: '#dff6ff',
     font: "Bahnschrift,'DIN Alternate','Avenir Next Condensed','Roboto Condensed','Segoe UI',system-ui,sans-serif",
@@ -43,8 +43,8 @@ export const Futuro = (() => {
 
   /** `a` contiene gli attrezzi di disegno.js. */
   function scena(t, a) {
-    const {n1, linea, chiusa, sagoma, corsi, confini, ovale, terra, titolo, larghezza} = a, {W, H, N, mondo, scala: sc} = t, defs = [], sotto = [], sopra = [];
-    const curva = (valore, colore, spessore, opacita, riempi = 0) => { const d = sagoma(Float32Array.from({length: N}, (_, i) => valore(i)), 0); if (d) sotto.push(`<path d="${d}" fill="${riempi ? colore : 'none'}" fill-opacity="${riempi}" stroke="${colore}" stroke-width="${spessore}" stroke-opacity="${opacita}"/>`); };
+    const {n1, linea, chiusa, sagoma, corsi, confini, ovale, terra, titolo, larghezza} = a, {W, H, mondo, scala: sc} = t, defs = [], sotto = [], sopra = [];
+    const curva = (valore, colore, spessore, opacita, pieno = 0) => { const d = sagoma(riempi(valore), 0); if (d) sotto.push(`<path d="${d}" fill="${pieno ? colore : 'none'}" fill-opacity="${pieno}" stroke="${colore}" stroke-width="${spessore}" stroke-opacity="${opacita}"/>`); };
     const dati = misure(t);
     defs.push(`<pattern id="boschi-futura" width="5" height="8" patternUnits="userSpaceOnUse"><circle cx="1.2" cy="2" r=".95" fill="${st.bosco}"/><circle cx="3.7" cy="6" r=".95" fill="${st.bosco}"/></pattern>`,
       `<pattern id="paludi-futura" width="10" height="7" patternUnits="userSpaceOnUse"><path d="M0 1.5h6M5 5h5" stroke="${st.luce}" stroke-width=".8"/></pattern>`);
@@ -71,9 +71,9 @@ export const Futuro = (() => {
     sotto.push(`<path d="${terra}" fill="${st.terra}"/><g clip-path="url(#terra-futura)">`);
     for (const {d, tinta} of confini) sotto.push(`<path d="${d}" fill="${TINTE[tinta]}" fill-opacity=".09"/>`);
     for (const [q, o] of [[.12, .16], [.24, .2], [.36, .24], [.48, .28]]) curva(i => t.campo[i] - q, st.luce, .5, o, .025);
-    const cresta = i => t.rilievo[i] > .02 ? t.rilievo[i] + .1 * t.rumore(t.px(i) / 16, t.py(i) / 16) : 0;
-    for (const [q, o] of [[.14, .5], [.28, .6], [.42, .7], [.56, .8], [.7, .95]]) curva(i => cresta(i) - q, '#a9eefc', .6, o, .07);
-    const selva = sagoma(Float32Array.from({length: N}, (_, i) => t.bosco[i] && !t.lago[i] ? .5 : -.5), 1), palude = sagoma(Float32Array.from({length: N}, (_, i) => t.palude[i] ? .5 : -.5), 1);
+    const cresta = riempi(i => t.rilievo[i] > .02 ? t.rilievo[i] + .1 * t.rumore(t.px(i) / 16, t.py(i) / 16) : 0, Float64Array);
+    for (const [q, o] of [[.14, .5], [.28, .6], [.42, .7], [.56, .8], [.7, .95]]) curva(i => cresta[i] - q, '#a9eefc', .6, o, .07);
+    const selva = sagoma(riempi(i => t.bosco[i] && !t.lago[i] ? .5 : -.5), 1), palude = sagoma(riempi(i => t.palude[i] ? .5 : -.5), 1);
     sotto.push(`<path d="${selva}" fill="${st.bosco}" fill-opacity=".1" stroke="${st.bosco}" stroke-opacity=".5" stroke-width=".6"/><path d="${selva}" fill="url(#boschi-futura)" fill-opacity=".75"/><path d="${palude}" fill="url(#paludi-futura)" fill-opacity=".7"/>`);
     if (mondo) { const g = sagoma(t.ghiacci, 0); sotto.push(`<path d="${g}" fill="${st.gelo}" fill-opacity=".36" stroke="${st.gelo}" stroke-width=".8" stroke-opacity=".8"/>`); }
     sotto.push(`<path d="${corsi(3)}" fill="#37b6e0"/>`);
@@ -93,7 +93,7 @@ export const Futuro = (() => {
     if (mondo) {
       const c = Terreno.creaCaso(`${t.seme}/stelle`);
       let stelle = '';
-      for (let n = 0; n < 230; n++) { const r = quad(c()) * 1 + .35, o = c.tra(.25, .9); stelle += `<circle cx="${n1(c.tra(10, W - 10))}" cy="${n1(c.tra(10, H - 10))}" r="${n1(r)}" fill-opacity="${n1(o)}"/>`; }
+      for (let n = 0; n < 230; n++) { const r = quad(c()) + .35, o = c.tra(.25, .9); stelle += `<circle cx="${n1(c.tra(10, W - 10))}" cy="${n1(c.tra(10, H - 10))}" r="${n1(r)}" fill-opacity="${n1(o)}"/>`; }
       a.cielo = `<g fill="${st.inchiostro}">${stelle}</g>${[[46, .035], [30, .05], [17, .08], [8, .14]].map(([g, o]) => `<path d="${ovale(g / 2)}" fill="none" stroke="${st.luce}" stroke-width="${g}" stroke-opacity="${o}"/>`).join('')}`;
       const bordo = (lato, lat, d) => { const g = lat / 90; return [O.cx + lato * (O.B + (O.B + d) * Math.sqrt(1 - g * g)), O.cy - (O.B + d) * g]; };
       let tacche = '', gradi = '';

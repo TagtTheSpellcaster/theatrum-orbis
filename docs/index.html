@@ -4,7 +4,7 @@
 <html lang="it">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-5slMXnBr5cZUP5verWHNzq9p4BMTGajAdEAdmMr78FQ='; style-src 'sha256-uMEE3lquvKGLb2w5mmAjYCHMAKilAHAdca/KDufetO8='; img-src data: blob:; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-ghwANK7JvdrtZvpADvXk49yVe3cKsXZDdly38KDFQh4='; style-src 'sha256-8+WsjMGGVrfy2Y/ismsCltazNHTKqD+rEBACOwYdHP4='; img-src data: blob:; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <title>Theatrum Orbis</title>
@@ -50,9 +50,8 @@ main{flex:1;min-height:0;display:grid;grid-template-columns:240px minmax(0,1fr);
 #riquadro:active{cursor:grabbing}
 #foglio{position:absolute;left:0;top:0;transform-origin:0 0}
 #foglio.mosso{will-change:transform}
-#foglio svg{display:block}
 #attesa,#guida{position:absolute;left:50%;top:12px;transform:translateX(-50%);margin:0;padding:6px 14px;max-width:90%;background:var(--pan);border:1px solid var(--bordo);border-radius:6px}
-#foglio svg{position:absolute;left:0;top:0}
+#foglio svg{display:block;position:absolute;left:0;top:0}
 #foglio [data-k]{cursor:pointer}
 #riquadro.posa,#riquadro.posa [data-k]{cursor:crosshair}
 #guida{pointer-events:none;width:max-content;font-size:13px}
@@ -99,7 +98,7 @@ footer{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 16px;pa
 <noscript>Theatrum Orbis richiede JavaScript.</noscript>
 <script type="module">
 // Testi dell'interfaccia. Quelli scritti sulla mappa stanno nel motore.
-const VERSIONE = '1.0.0';
+const VERSIONE = '1.0.1';
 
 const T = {
   app: 'Theatrum Orbis',
@@ -256,13 +255,14 @@ const Terreno = (() => {
   function creaRumore(caso) {
     const p = Array.from({length: 256}, (_, i) => i);
     for (let i = 255; i > 0; i--) { const j = Math.floor(caso() * (i + 1)); [p[i], p[j]] = [p[j], p[i]]; }
-    const g = Array.from({length: 256}, () => { const a = caso() * 2 * Math.PI; return [cos(a), sin(a)]; });
+    const gx = new Float64Array(256), gy = new Float64Array(256);
+    for (let i = 0; i < 256; i++) { const a = caso() * 2 * Math.PI; gx[i] = cos(a); gy[i] = sin(a); }
     const s = t => t * t * t * (t * (t * 6 - 15) + 10);
     const base = (x, y) => {
       const X = Math.floor(x), Y = Math.floor(y), u = x - X, v = y - Y;
-      const d = (i, j) => { const q = g[p[(p[X + i & 255] + Y + j) & 255]]; return q[0] * (u - i) + q[1] * (v - j); };
-      const a = s(u), b = s(v);
-      return ((d(0, 0) * (1 - a) + d(1, 0) * a) * (1 - b) + (d(0, 1) * (1 - a) + d(1, 1) * a) * b) * 1.5;
+      const sinistra = p[X & 255] + Y, destra = p[X + 1 & 255] + Y, a = s(u), b = s(v);
+      const n = p[sinistra & 255], m = p[destra & 255], k = p[sinistra + 1 & 255], l = p[destra + 1 & 255]; // i quattro angoli della maglia
+      return (((gx[n] * u + gy[n] * v) * (1 - a) + (gx[m] * (u - 1) + gy[m] * v) * a) * (1 - b) + ((gx[k] * u + gy[k] * (v - 1)) * (1 - a) + (gx[l] * (u - 1) + gy[l] * (v - 1)) * a) * b) * 1.5;
     };
     return (x, y, ottave = 1) => {
       let t = 0, k = 1, somma = 0;
@@ -275,12 +275,14 @@ const Terreno = (() => {
   function creaRumoreSfera(caso) {
     const p = Array.from({length: 256}, (_, i) => i);
     for (let i = 255; i > 0; i--) { const j = Math.floor(caso() * (i + 1)); [p[i], p[j]] = [p[j], p[i]]; }
-    const g = Array.from({length: 256}, () => { const z = caso.tra(-1, 1), a = caso() * 2 * Math.PI, q = Math.sqrt(1 - z * z); return [q * cos(a), q * sin(a), z]; });
+    const gx = new Float64Array(256), gy = new Float64Array(256), gz = new Float64Array(256);
+    for (let i = 0; i < 256; i++) { const z = caso.tra(-1, 1), a = caso() * 2 * Math.PI, q = Math.sqrt(1 - z * z); gx[i] = q * cos(a); gy[i] = q * sin(a); gz[i] = z; }
     const s = t => t * t * t * (t * (t * 6 - 15) + 10), tra = (a, b, t) => a + (b - a) * t;
     const base = (x, y, z) => {
       const X = Math.floor(x), Y = Math.floor(y), Z = Math.floor(z), u = x - X, v = y - Y, w = z - Z, a = s(u), b = s(v);
-      const d = (i, j, k) => { const q = g[p[(p[(p[X + i & 255] + Y + j) & 255] + Z + k) & 255]]; return q[0] * (u - i) + q[1] * (v - j) + q[2] * (w - k); };
-      const piano = k => tra(tra(d(0, 0, k), d(1, 0, k), a), tra(d(0, 1, k), d(1, 1, k), a), b);
+      const A = p[X & 255] + Y, B = p[X + 1 & 255] + Y, A0 = p[A & 255] + Z, A1 = p[A + 1 & 255] + Z, B0 = p[B & 255] + Z, B1 = p[B + 1 & 255] + Z;
+      const d = (n, x, y, z) => gx[n] * x + gy[n] * y + gz[n] * z; // un angolo del cubo
+      const piano = k => tra(tra(d(p[A0 + k & 255], u, v, w - k), d(p[B0 + k & 255], u - 1, v, w - k), a), tra(d(p[A1 + k & 255], u, v - 1, w - k), d(p[B1 + k & 255], u - 1, v - 1, w - k), a), b);
       return tra(piano(0), piano(1), s(w)) * 1.5;
     };
     return ([x, y, z], f, ottave) => {
@@ -371,11 +373,18 @@ const Terreno = (() => {
     }
   }
 
+  /** Un campo con il valore di ogni cella. */
+  function riempi(valore, Tipo = Float32Array) {
+    const c = new Tipo(N);
+    for (let i = 0; i < N; i++) c[i] = valore(i);
+    return c;
+  }
+
   function perVicini(i, fn) {
     const x = i % NX, y = (i - x) / NX;
-    for (const [a, b] of VICINI) {
-      const X = x + a, Y = y + b;
-      if (X >= 0 && Y >= 0 && X < NX && Y < NY) fn(Y * NX + X, a && b ? 1.4142 : 1);
+    for (let n = 0; n < 8; n++) {
+      const X = x + VICINI[n][0], Y = y + VICINI[n][1];
+      if (X >= 0 && Y >= 0 && X < NX && Y < NY) fn(Y * NX + X, n > 3 ? 1.4142 : 1); // gli ultimi quattro sono in diagonale
     }
   }
 
@@ -398,7 +407,7 @@ const Terreno = (() => {
     };
     for (let x = 0; x < NX; x++) riga(x, NX, NY);
     for (let y = 0; y < NY; y++) riga(y * NX, 1, NX);
-    return Float32Array.from(d, q => Math.min(5000, Math.sqrt(q) * P));
+    return riempi(i => Math.min(5000, Math.sqrt(d[i]) * P));
   }
 
   function componenti(vale) {
@@ -416,7 +425,8 @@ const Terreno = (() => {
   /** Contorni chiusi del campo al livello 0; oltre il bordo il campo vale meno di zero. */
   function contorni(campo) {
     const nx = NX + 2, ny = NY + 2, v = (x, y) => x < 1 || y < 1 || x > NX || y > NY ? -.02 : campo[(y - 1) * NX + x - 1];
-    const dopo = new Map(), punti = new Map();
+    const dopo = new Map(), punti = new Map(), emerso = new Uint8Array(nx * ny);
+    for (let i = 0; i < N; i++) if (campo[i] > 0) emerso[(Math.floor(i / NX) + 1) * nx + i % NX + 1] = 1;
     const lato = (x1, y1, x2, y2) => {
       const k = x1 < x2 || y1 < y2 ? (y1 * nx + x1) * 2 + (x1 === x2 ? 1 : 0) : (y2 * nx + x2) * 2 + (x1 === x2 ? 1 : 0);
       if (!punti.has(k)) {
@@ -426,7 +436,9 @@ const Terreno = (() => {
       return k;
     };
     for (let y = 0; y < ny - 1; y++) for (let x = 0; x < nx - 1; x++) {
-      const q = [[x, y], [x + 1, y], [x + 1, y + 1], [x, y + 1]], s = q.map(c => v(...c) > 0);
+      const c = y * nx + x, s = [emerso[c], emerso[c + 1], emerso[c + nx + 1], emerso[c + nx]], quanti = s[0] + s[1] + s[2] + s[3];
+      if (!quanti || quanti === 4) continue; // quasi tutte le celle: qui il contorno non passa
+      const q = [[x, y], [x + 1, y], [x + 1, y + 1], [x, y + 1]];
       // ogni segmento va da un'uscita a un'entrata, girando in senso orario attorno alla parte positiva
       const esce = [], entra = [];
       for (let i = 0; i < 4; i++) {
@@ -524,7 +536,7 @@ const Terreno = (() => {
 
     // catene montuose: linee di cresta, non macchie
     const cm = caso('monti'), catene = [], creste = [], rilievo = new Float32Array(N);
-    const lontano = (x, y, senza) => Math.min(999, ...creste.filter(p => p.catena !== senza).map(p => hypot(p.x - x, p.y - y)));
+    const lontano = (x, y, senza) => { let d = 999; for (const p of creste) if (p.catena !== senza) d = Math.min(d, hypot(p.x - x, p.y - y)); return d; };
     const prevale = cm.tra(-.5, .5) + (costiera ? Math.PI / 2 : 0);
     for (let n = 0; n < (mondo ? montagne * 2 : montagne); n++) {
       let meglio = null;
@@ -635,11 +647,9 @@ const Terreno = (() => {
     const adatto = i => terra(i) && !gelo(i) && daMare[i] > 9 && rilievo[i] < .2 && !lago[i] && !palude[i];
     const verde = i => rumore(px(i) / 190 + 30, py(i) / 190 + 30, 3) + .12 * dettaglio(px(i) / 22, py(i) / 22)
       - (mondo ? .45 * exp(-quad((Math.abs(latitudine(i)) - 24) / 9)) + (Math.abs(latitudine(i)) > 66 ? .4 : 0) : 0); // rado presso i tropici e i poli
-    const valori = [];
-    for (let i = 0; i < N; i++) if (adatto(i)) valori.push(verde(i));
-    valori.sort((a, b) => b - a);
+    const verdi = riempi(i => adatto(i) ? verde(i) : -Infinity, Float64Array), valori = verdi.filter(v => v > -Infinity).sort().reverse();
     const limite = foreste ? valori[Math.floor(valori.length * foreste * .034)] : Infinity;
-    const selve = componenti(i => adatto(i) && verde(i) > limite).gruppi.filter(g => g.length > 45).sort((a, b) => b.length - a.length);
+    const selve = componenti(i => verdi[i] > limite).gruppi.filter(g => g.length > 45).sort((a, b) => b.length - a.length);
     const bosco = new Uint8Array(N);
     for (const g of selve) for (const i of g) bosco[i] = 1;
     const colle = i => !mondo && terra(i) && !bosco[i] && !lago[i] && !palude[i] && !fiume[i] && daMare[i] > 12 && (rilievo[i] > .07 && rilievo[i] < .3 || rumore(px(i) / 110 + 80, py(i) / 110, 2) > .42);
@@ -681,13 +691,14 @@ const Terreno = (() => {
 
     // territori: crescono dalle capitali, frenati da monti e fiumi
     const capitali = citta.filter(c => !c.rango), stato = new Int32Array(N).fill(-1), costo = new Float64Array(N).fill(Infinity), q = new Coda();
+    const ostacolo = riempi(j => terra(j) ? 1 + rilievo[j] * 14 + (fiume[j] && portata[j] > 900 ? 5 : 0) + .6 * dettaglio(px(j) / 50, py(j) / 50, 2) : mondo ? 7 : 2.5, Float64Array);
     capitali.forEach((c, s) => { costo[c.i] = 0; stato[c.i] = s; q.metti(c.i, 0); });
     while (!q.vuota) {
       const i = q.togli();
       if (visto[i] === 2) continue;
       visto[i] = 2;
       perVicini(i, (j, l) => {
-        const k = costo[i] + l * (terra(j) ? 1 + rilievo[j] * 14 + (fiume[j] && portata[j] > 900 ? 5 : 0) + .6 * dettaglio(px(j) / 50, py(j) / 50, 2) : mondo ? 7 : 2.5);
+        const k = costo[i] + l * ostacolo[j];
         if (k < costo[j]) { costo[j] = k; stato[j] = stato[i]; q.metti(j, k); }
       });
     }
@@ -695,6 +706,7 @@ const Terreno = (() => {
     for (let i = 0; i < N; i++) if (gelo(i)) stato[i] = -1;
 
     // strade: collegano i centri della stessa terra, aggirando i monti
+    const fatica = new Float64Array(N); // costo di passare da una cella, calcolato la prima volta che serve: vale sempre più di 0
     const tracciaStrade = citta => {
       const strade = [], via = new Map(), lega = citta.map((_, i) => i), capo = i => lega[i] === i ? i : capo(lega[i]);
       const coppie = [];
@@ -711,7 +723,7 @@ const Terreno = (() => {
           chiuse.add(i);
           perVicini(i, (j, l) => {
             if (!terra(j) || lago[j] || daMare[j] < 5 && j !== meta.i) return;
-            const c = k.get(i) + l * (via.has(j) ? .45 : 1 + rilievo[j] * 22 + (fiume[j] ? 2.5 : 0) + (bosco[j] ? .6 : 0) + (palude[j] ? .8 : 0) + .5 * Math.abs(dettaglio(px(j) / 40, py(j) / 40)));
+            const c = k.get(i) + l * (via.has(j) ? .45 : fatica[j] ||= 1 + rilievo[j] * 22 + (fiume[j] ? 2.5 : 0) + (bosco[j] ? .6 : 0) + (palude[j] ? .8 : 0) + .5 * Math.abs(dettaglio(px(j) / 40, py(j) / 40)));
             if (c < (k.get(j) ?? Infinity)) { k.set(j, c); da.set(j, i); r.metti(j, c + .45 * hypot(px(j) - meta.x, py(j) - meta.y) / P); }
           });
         }
@@ -786,13 +798,13 @@ const Terreno = (() => {
     return nuovo;
   }
 
-  return {crea, applica, inventaNome, AGGIUNTA, TIPI, creaCaso, contorni, Ovale, FORME, media};
+  return {crea, applica, inventaNome, AGGIUNTA, TIPI, creaCaso, contorni, riempi, Ovale, FORME, media};
 })();
 
 // Motore: lo stile fantascientifico, una scansione vista su uno schermo di bordo. Restituisce pezzi di SVG per disegno.js.
 
 const Futuro = (() => {
-  const {sin, cos, quad} = Calcolo, O = Terreno.Ovale, RAD = Math.PI / 180;
+  const {sin, cos, quad} = Calcolo, {riempi} = Terreno, O = Terreno.Ovale, RAD = Math.PI / 180;
   const STILE = {
     nome: 'Fantascientifica', carta: '#06121d', mare: '#071a2a', inchiostro: '#d5f1fb', rosso: '#ffb653', strada: '#ffb653', luce: '#58dcf5', terra: '#0f3040', bosco: '#57d99a', gelo: '#dff6ff',
     font: "Bahnschrift,'DIN Alternate','Avenir Next Condensed','Roboto Condensed','Segoe UI',system-ui,sans-serif",
@@ -832,8 +844,8 @@ const Futuro = (() => {
 
   /** `a` contiene gli attrezzi di disegno.js. */
   function scena(t, a) {
-    const {n1, linea, chiusa, sagoma, corsi, confini, ovale, terra, titolo, larghezza} = a, {W, H, N, mondo, scala: sc} = t, defs = [], sotto = [], sopra = [];
-    const curva = (valore, colore, spessore, opacita, riempi = 0) => { const d = sagoma(Float32Array.from({length: N}, (_, i) => valore(i)), 0); if (d) sotto.push(`<path d="${d}" fill="${riempi ? colore : 'none'}" fill-opacity="${riempi}" stroke="${colore}" stroke-width="${spessore}" stroke-opacity="${opacita}"/>`); };
+    const {n1, linea, chiusa, sagoma, corsi, confini, ovale, terra, titolo, larghezza} = a, {W, H, mondo, scala: sc} = t, defs = [], sotto = [], sopra = [];
+    const curva = (valore, colore, spessore, opacita, pieno = 0) => { const d = sagoma(riempi(valore), 0); if (d) sotto.push(`<path d="${d}" fill="${pieno ? colore : 'none'}" fill-opacity="${pieno}" stroke="${colore}" stroke-width="${spessore}" stroke-opacity="${opacita}"/>`); };
     const dati = misure(t);
     defs.push(`<pattern id="boschi-futura" width="5" height="8" patternUnits="userSpaceOnUse"><circle cx="1.2" cy="2" r=".95" fill="${st.bosco}"/><circle cx="3.7" cy="6" r=".95" fill="${st.bosco}"/></pattern>`,
       `<pattern id="paludi-futura" width="10" height="7" patternUnits="userSpaceOnUse"><path d="M0 1.5h6M5 5h5" stroke="${st.luce}" stroke-width=".8"/></pattern>`);
@@ -860,9 +872,9 @@ const Futuro = (() => {
     sotto.push(`<path d="${terra}" fill="${st.terra}"/><g clip-path="url(#terra-futura)">`);
     for (const {d, tinta} of confini) sotto.push(`<path d="${d}" fill="${TINTE[tinta]}" fill-opacity=".09"/>`);
     for (const [q, o] of [[.12, .16], [.24, .2], [.36, .24], [.48, .28]]) curva(i => t.campo[i] - q, st.luce, .5, o, .025);
-    const cresta = i => t.rilievo[i] > .02 ? t.rilievo[i] + .1 * t.rumore(t.px(i) / 16, t.py(i) / 16) : 0;
-    for (const [q, o] of [[.14, .5], [.28, .6], [.42, .7], [.56, .8], [.7, .95]]) curva(i => cresta(i) - q, '#a9eefc', .6, o, .07);
-    const selva = sagoma(Float32Array.from({length: N}, (_, i) => t.bosco[i] && !t.lago[i] ? .5 : -.5), 1), palude = sagoma(Float32Array.from({length: N}, (_, i) => t.palude[i] ? .5 : -.5), 1);
+    const cresta = riempi(i => t.rilievo[i] > .02 ? t.rilievo[i] + .1 * t.rumore(t.px(i) / 16, t.py(i) / 16) : 0, Float64Array);
+    for (const [q, o] of [[.14, .5], [.28, .6], [.42, .7], [.56, .8], [.7, .95]]) curva(i => cresta[i] - q, '#a9eefc', .6, o, .07);
+    const selva = sagoma(riempi(i => t.bosco[i] && !t.lago[i] ? .5 : -.5), 1), palude = sagoma(riempi(i => t.palude[i] ? .5 : -.5), 1);
     sotto.push(`<path d="${selva}" fill="${st.bosco}" fill-opacity=".1" stroke="${st.bosco}" stroke-opacity=".5" stroke-width=".6"/><path d="${selva}" fill="url(#boschi-futura)" fill-opacity=".75"/><path d="${palude}" fill="url(#paludi-futura)" fill-opacity=".7"/>`);
     if (mondo) { const g = sagoma(t.ghiacci, 0); sotto.push(`<path d="${g}" fill="${st.gelo}" fill-opacity=".36" stroke="${st.gelo}" stroke-width=".8" stroke-opacity=".8"/>`); }
     sotto.push(`<path d="${corsi(3)}" fill="#37b6e0"/>`);
@@ -882,7 +894,7 @@ const Futuro = (() => {
     if (mondo) {
       const c = Terreno.creaCaso(`${t.seme}/stelle`);
       let stelle = '';
-      for (let n = 0; n < 230; n++) { const r = quad(c()) * 1 + .35, o = c.tra(.25, .9); stelle += `<circle cx="${n1(c.tra(10, W - 10))}" cy="${n1(c.tra(10, H - 10))}" r="${n1(r)}" fill-opacity="${n1(o)}"/>`; }
+      for (let n = 0; n < 230; n++) { const r = quad(c()) + .35, o = c.tra(.25, .9); stelle += `<circle cx="${n1(c.tra(10, W - 10))}" cy="${n1(c.tra(10, H - 10))}" r="${n1(r)}" fill-opacity="${n1(o)}"/>`; }
       a.cielo = `<g fill="${st.inchiostro}">${stelle}</g>${[[46, .035], [30, .05], [17, .08], [8, .14]].map(([g, o]) => `<path d="${ovale(g / 2)}" fill="none" stroke="${st.luce}" stroke-width="${g}" stroke-opacity="${o}"/>`).join('')}`;
       const bordo = (lato, lat, d) => { const g = lat / 90; return [O.cx + lato * (O.B + (O.B + d) * Math.sqrt(1 - g * g)), O.cy - (O.B + d) * g]; };
       let tacche = '', gradi = '';
@@ -1016,14 +1028,21 @@ const Disegno = (() => {
 
   /* ---------- nomi ---------- */
 
-  const arco = (a, b, c, n = 24) => Array.from({length: n + 1}, (_, i) => {
-    const s = i / n, k = [2 * b[0] - (a[0] + c[0]) / 2, 2 * b[1] - (a[1] + c[1]) / 2];
-    return [0, 1].map(d => (1 - s) * (1 - s) * a[d] + 2 * s * (1 - s) * k[d] + s * s * c[d]);
-  });
-  const fascia = (l, corpo) => l.flatMap(([x, y], i) => {
-    const [a, b] = [l[Math.max(0, i - 1)], l[Math.min(l.length - 1, i + 1)]], m = hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = (b[1] - a[1]) / m, ny = -(b[0] - a[0]) / m;
-    return [-.15, .15, .45, .8].map(k => [x + nx * k * corpo, y + ny * k * corpo]);
-  });
+  function arco(a, b, c, n = 24) {
+    const l = [], kx = 2 * b[0] - (a[0] + c[0]) / 2, ky = 2 * b[1] - (a[1] + c[1]) / 2;
+    for (let i = 0; i <= n; i++) { const s = i / n, u = (1 - s) * (1 - s), v = 2 * s * (1 - s), w = s * s; l.push([u * a[0] + v * kx + w * c[0], u * a[1] + v * ky + w * c[1]]); }
+    return l;
+  }
+  /* Le aree da occupare o da valutare sono elenchi piatti x, y, x, y…: se ne provano decine di migliaia per ogni mappa. */
+  const ALTEZZE = [-.15, .15, .45, .8];
+  function fascia(l, corpo) {
+    const punti = [];
+    for (let i = 0; i < l.length; i++) {
+      const a = l[Math.max(0, i - 1)], b = l[Math.min(l.length - 1, i + 1)], m = hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = (b[1] - a[1]) / m, ny = -(b[0] - a[0]) / m;
+      for (let j = 0; j < 4; j++) punti.push(l[i][0] + nx * ALTEZZE[j] * corpo, l[i][1] + ny * ALTEZZE[j] * corpo);
+    }
+    return punti;
+  }
 
   /** Le celle già occupate e il costo di scrivere su quelle libere. */
   function creaPosti(t, antica) {
@@ -1032,17 +1051,18 @@ const Disegno = (() => {
     for (let i = 0; i < N; i++) peso[i] = (t.rilievo[i] > .2 ? 3 : t.rilievo[i] > .1 ? .6 : 0) + (t.bosco[i] ? .25 : 0) + (t.terra(i) ? t.daMare[i] < 6 ? 2 : 0 : t.daTerra[i] < 6 ? 1.5 : 0);
     for (const l of t.strade) for (const p of l) segna(...p, .7);
     for (const f of t.fiumi) for (const p of f.punti) segna(p[0], p[1], 1);
-    const occupa = punti => { for (const [x, y] of punti) occupato[cella(x, y)] = 1; };
-    const riquadro = (x, y, w, h) => { const l = []; for (let b = y; b < y + h + P; b += P) for (let a = x; a < x + w + P; a += P) l.push([Math.min(a, x + w), Math.min(b, y + h)]); return l; };
+    const occupa = punti => { for (let n = 0; n < punti.length; n += 2) occupato[cella(punti[n], punti[n + 1])] = 1; };
+    const riquadro = (x, y, w, h) => { const l = []; for (let b = y; b < y + h + P; b += P) for (let a = x; a < x + w + P; a += P) l.push(Math.min(a, x + w), Math.min(b, y + h)); return l; };
     const costo = (punti, extra) => {
       let s = 0;
-      for (const [x, y] of punti) {
+      for (let n = 0; n < punti.length; n += 2) {
+        const x = punti[n], y = punti[n + 1];
         if (!t.dentro(x, y, 22)) return Infinity;
         const i = cella(x, y);
         if (occupato[i]) return Infinity;
         s += peso[i] + (extra ? extra(i) : 0);
       }
-      return s / punti.length;
+      return s / (punti.length / 2);
     };
     occupa(riquadro(t.cartiglio.x, t.cartiglio.y, t.cartiglio.w, t.cartiglio.h));
     occupa(riquadro(t.rosa.x - t.rosa.r, t.rosa.y - t.rosa.r * 1.4, t.rosa.r * 2, t.rosa.r * 2.4));
@@ -1183,8 +1203,10 @@ const Disegno = (() => {
       for (const corpo of mondo ? [24, 21, 18, 15, 12.5] : n ? [20, 17, 14] : [34, 29, 24, 20, 16]) {
         const spazio = corpo * .18, w = larghezza(testo, corpo, spazio) * 1.04;
         for (let y = 60; y < H - 40; y += 12) for (let x = 30; x < W - w - 30; x += 14) {
+          // se comincia ben dentro la terra, o accanto a un altro mare, non serve provarlo
+          if (t.terra(cella(x, y)) && t.daMare[cella(x, y)] > corpo || !fatti.every(q => hypot(x + w / 2 - q[0], y - q[1]) > (mondo ? 250 : 380))) continue;
           const g = arco([x, y], [x + w / 2, y - w * .05], [x + w, y]), k = costo(fascia(g, corpo), i => t.terra(i) ? 99 : Math.max(0, 1 - t.daTerra[i] / 40));
-          if (k < .35 && fatti.every(q => hypot(x + w / 2 - q[0], y - q[1]) > (mondo ? 250 : 380)) && (!meglio || k < meglio.k)) meglio = {k, g, corpo, spazio};
+          if (k < .35 && (!meglio || k < meglio.k)) meglio = {k, g, corpo, spazio};
         }
         if (meglio) break;
       }
@@ -1333,7 +1355,11 @@ const Disegno = (() => {
   /** Il contorno di ciò che nel campo è positivo; `volte` ammorbidisce le maschere a gradino. */
   function sagoma(t, campo, volte) {
     let c = campo;
-    for (let k = 0; k < volte; k++) c = c.map((v, i) => i < t.NX || i >= t.N - t.NX ? v : (v * 2 + c[i - 1] + c[i + 1] + c[i - t.NX] + c[i + t.NX]) / 6);
+    for (let k = 0; k < volte; k++) {
+      const prima = c, {NX, N} = t;
+      c = prima.slice();
+      for (let i = NX; i < N - NX; i++) c[i] = (prima[i] * 2 + prima[i - 1] + prima[i + 1] + prima[i - NX] + prima[i + NX]) / 6;
+    }
     return t.contorni(c).map(l => chiusa(ammorbidisci(l))).join('');
   }
 
@@ -1350,7 +1376,7 @@ const Disegno = (() => {
         usi[tinte[n]]++;
       });
     }
-    return t.stati.map((_, n) => ({d: sagoma(t, Float32Array.from({length: N}, (_, i) => t.stato[i] === n ? .5 : -.5), 2), tinta: tinte[n]}));
+    return t.stati.map((_, n) => ({d: sagoma(t, T.riempi(i => t.stato[i] === n ? .5 : -.5), 2), tinta: tinte[n]}));
   }
 
   /** I fiumi, più larghi verso la foce. */
@@ -1418,7 +1444,7 @@ const Disegno = (() => {
       const {x, y} = t.rosa;
       if (mondo) sotto.push(`<path d="${ovale(0)}" fill="#cbc7a4"/>`);
       let rombi = '';
-      for (let k = 0; k < 32; k++) { const a = k * Math.PI / 16; rombi += `M${n1(x)} ${n1(y)}L${n1(x + cos(a) * 1600)} ${n1(y + sin(a) * 1600)}`; }
+      if (!mondo) for (let k = 0; k < 32; k++) { const a = k * Math.PI / 16; rombi += `M${n1(x)} ${n1(y)}L${n1(x + cos(a) * 1600)} ${n1(y + sin(a) * 1600)}`; }
       if (!mondo) sotto.push(`<path d="${rombi}" stroke="${st.rosso}" stroke-width=".5" stroke-opacity=".28" fill="none"/>`);
       // tratteggio orizzontale d'incisione lungo la costa
       let tratti = '';
@@ -1731,7 +1757,12 @@ async function cambia(scelte) {
   }
   if (storia.cambia(conScelte(mappa, scelte))) aggiorna();
 }
-function passo(verso) { fissaSpostamento(); storia[verso](); aggiorna(); }
+function passo(verso) {
+  fissaSpostamento();
+  if (!(verso === 'annulla' ? storia.annullabile : storia.ripetibile)) return;
+  storia[verso]();
+  aggiorna();
+}
 const forma = h('select', {onchange: () => cambia({forma: forma.value})}, Object.entries(Terreno.FORME).map(([k, n]) => h('option', {value: k}, n)));
 const stili = Object.entries(T.stili).map(([k, n]) => {
   const scelta = h('input', {type: 'radio', name: 'stile', value: k, onchange: () => cambia({stile: k})});
@@ -1789,6 +1820,7 @@ const elemento = () => disegno?.elementi.find(e => e.chiave === scelto?.chiave) 
 const modifica = cambi => { if (storia.cambia(conModifica(storia.attuale, scelto.chiave, cambi))) aggiorna(); };
 
 function scegli(chiave, parte) {
+  chiudiScrittura(true, false); // su uno schermo tattile il campo perde il cursore solo dopo, e il nome andrebbe all'elemento sbagliato
   fissaSpostamento();
   scelto = chiave ? {chiave, parte, voluta: parte} : null;
   const e = elemento();
@@ -1900,7 +1932,7 @@ function apriMenu(x, y) {
 
 /* ---------- nome scritto sulla mappa ---------- */
 
-let scrittura = null; // il campo aperto sopra la scritta
+let scrittura = null, chiudiScrittura = () => {}; // il campo aperto sopra la scritta
 function scriviSullaMappa() {
   const e = elemento();
   if (!e || scrittura) return;
@@ -1922,6 +1954,7 @@ function scriviSullaMappa() {
     }});
   campo.value = e.nome;
   scrittura = campo;
+  chiudiScrittura = chiudi;
   strato?.remove();
   strato = null;
   for (const x of segni(e.chiave)) if (!('punto' in x.dataset)) x.classList.add('via');
