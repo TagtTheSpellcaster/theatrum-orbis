@@ -2,7 +2,7 @@
 import {VERSIONE, T} from './testi.js';
 import {Terreno} from './terreno.js';
 import {Disegno} from './disegno.js';
-import {nuovaMappa, conScelte, conModifica, conCitta, senzaCitta, cambiaGeografia, leggiMappa, scriviMappa, nomeFile, semeACaso, Storia, SEME_MASSIMO, NOME_MASSIMO} from './dati.js';
+import {nuovaMappa, conScelte, conModifica, conCitta, senzaCitta, senzaNomi, cambiaGeografia, leggiMappa, scriviMappa, nomeFile, semeACaso, Storia, SEME_MASSIMO, NOME_MASSIMO} from './dati.js';
 import {adatta, limita, ingrandisci, sposta} from './vista.js';
 
 /** Crea un elemento; i figli di testo restano testo. */
@@ -125,7 +125,7 @@ const modifica = cambi => { if (storia.cambia(conModifica(storia.attuale, scelto
 
 function scegli(chiave, parte) {
   fissaSpostamento();
-  scelto = chiave ? {chiave, parte} : null;
+  scelto = chiave ? {chiave, parte, voluta: parte} : null;
   const e = elemento();
   if (e) {
     if (!e.punto) scelto.parte = 'scritta'; else if (parte !== 'scritta' || !e.centro) scelto.parte = 'punto';
@@ -142,8 +142,8 @@ const dettagli = h('div', {class: 'colonna'});
 const orfane = h('p', {class: 'mut'});
 const togliTutto = bottone('', () => { fissaSpostamento(); if (storia.cambia({...storia.attuale, modifiche: {}})) aggiorna(); });
 const bottoneCitta = bottone(T.citta.aggiungi, () => posa(!inPosa));
-const tolte = h('div', {hidden: true});
-const pannello = h('div', {class: 'colonna'}, h('label', {}, T.elemento, elenco), dettagli, bottoneCitta, tolte, orfane, togliTutto);
+const tolte = h('div', {hidden: true}), nomiTolti = h('div', {hidden: true});
+const pannello = h('div', {class: 'colonna'}, h('label', {}, T.elemento, elenco), dettagli, bottoneCitta, tolte, nomiTolti, orfane, togliTutto);
 
 function rinominaScelto(testo) {
   const e = elemento(), v = testo.trim();
@@ -181,6 +181,56 @@ function togliCitta() {
   scelto = null;
   if (storia.cambia(senzaCitta(storia.attuale, e.chiave))) aggiorna().then(() => annuncia(T.citta.tolta(e.nome.trim() || T.senzaNome)));
   riquadro.focus({preventScroll: true});
+}
+
+/* ---------- eliminazione ---------- */
+
+/** Elimina i nomi degli elementi dati; si rimettono da «Nomi eliminati» o con «Annulla». */
+function eliminaNomi(elementi) {
+  if (!elementi.length) return;
+  annullaSpostamento();
+  scelto = null;
+  const nomi = elementi.map(e => e.nome.trim());
+  if (storia.cambia(senzaNomi(storia.attuale, elementi.map(e => e.chiave)))) aggiorna().then(() => annuncia(T.elimina.fatto(nomi)));
+}
+/** Canc: di una città elimina il nome o la città intera, secondo la parte scelta. */
+function eliminaScelto() {
+  const e = elemento();
+  if (!e) return;
+  // un nome senza posto sposta la città, ma chi lo sceglie dall'elenco vuole eliminare il nome
+  if (e.punto && scelto.parte === 'punto' && !(scelto.voluta === 'scritta' && !e.centro)) togliCitta();
+  else if (e.nome.trim()) eliminaNomi([e]);
+}
+
+let menu = null;
+function chiudiMenu(torna) {
+  if (!menu) return;
+  const m = menu;
+  menu = null; // prima di togliere il menu, che perdendo il fuoco richiamerebbe questa funzione
+  m.remove();
+  if (torna) riquadro.focus({preventScroll: true});
+}
+/** Il menu dell'elemento scelto, nel punto dato della finestra. */
+function apriMenu(x, y) {
+  const e = elemento();
+  if (!e) return;
+  chiudiMenu(false);
+  const voci = [[T.elimina.rinomina, scriviSullaMappa], e.nome.trim() && [T.elimina.nome, () => eliminaNomi([e])], e.punto && [T.citta.togli, togliCitta]].filter(Boolean)
+    .map(([testo, azione]) => bottone(testo, () => { chiudiMenu(true); azione(); }, {role: 'menuitem', tabindex: '-1'}));
+  menu = h('div', {id: 'menu', role: 'menu', 'aria-label': T.elimina.menu(e.nome.trim() || T.senzaNome),
+    onfocusout: ev => { if (!menu?.contains(ev.relatedTarget)) chiudiMenu(false); }, oncontextmenu: ev => ev.preventDefault(),
+    onkeydown: ev => {
+      const ora = voci.indexOf(document.activeElement), verso = {ArrowDown: ora + 1, ArrowUp: ora - 1, Home: 0, End: -1}[ev.key];
+      if (verso !== undefined) voci.at(verso % voci.length).focus();
+      else if (ev.key === 'Escape' || ev.key === 'Tab') chiudiMenu(true);
+      else return;
+      ev.preventDefault();
+      ev.stopPropagation();
+    }}, voci);
+  document.body.append(menu);
+  menu.style.left = `${Math.max(4, Math.min(x, innerWidth - menu.offsetWidth - 4))}px`;
+  menu.style.top = `${Math.max(4, Math.min(y, innerHeight - menu.offsetHeight - 4))}px`;
+  voci[0].focus({preventScroll: true});
 }
 
 /* ---------- nome scritto sulla mappa ---------- */
@@ -256,6 +306,13 @@ function mostraPannello() {
     modifica({tolta: null});
   }, {class: 'nudo'})))));
   for (const c of via) note.add(c.chiave);
+  const muti = tutti.filter(x => !x.nome.trim() && x.originale.trim() && !x.aggiunta);
+  nomiTolti.hidden = !muti.length;
+  nomiTolti.replaceChildren(h('h2', {}, T.elimina.elenco), h('ul', {}, muti.map(x => h('li', {}, bottone(x.originale, () => {
+    fissaSpostamento();
+    scelto = {chiave: x.chiave, parte: 'scritta'};
+    modifica({nome: null});
+  }, {class: 'nudo'})))));
   const perse = tutti.length ? Object.keys(m).filter(k => !note.has(k)) : [];
   orfane.hidden = !perse.length;
   orfane.textContent = `${T.orfane}: ${perse.map(k => m[k].nome || k.slice(k.indexOf('/') + 1)).join(', ')}.`;
@@ -280,6 +337,7 @@ function mostraPannello() {
     h('div', {class: 'fila'}, sue.nome !== undefined && !e.aggiunta && bottone(T.ripristinaNome, () => { fissaSpostamento(); modifica({nome: null}); }),
       e.aggiunta ? sue.scritta && bottone(T.citta.nomeVicino, () => { annullaSpostamento(); modifica({scritta: null}); })
         : (sue.punto || sue.scritta) && bottone(T.ripristinaPosto, () => { annullaSpostamento(); modifica({punto: null, scritta: null}); }),
+      e.nome.trim() && bottone(T.elimina.nome, () => eliminaNomi([e])),
       e.punto && bottone(T.citta.togli, togliCitta)),
   ].flat().filter(Boolean);
   const sceglieva = document.activeElement?.id === 'importanza';
@@ -432,7 +490,9 @@ async function aggiorna() {
   attesa.hidden = true;
   for (const b of esporta) b.disabled = false;
   senzaPosto.hidden = !disegno.senzaPosto.length;
-  senzaPosto.replaceChildren(h('h2', {}, T.senzaPosto), h('ul', {}, disegno.elementi.filter(e => e.vicino && e.nome.trim() && !e.centro).map(e => h('li', {}, bottone(e.nome, () => scegli(e.chiave, 'scritta'), {class: 'nudo'})))));
+  const fuori = disegno.elementi.filter(e => e.vicino && e.nome.trim() && !e.centro);
+  senzaPosto.replaceChildren(h('h2', {}, T.senzaPosto), h('ul', {class: 'voci'}, fuori.map(e => h('li', {class: 'voce'}, bottone(e.nome, () => scegli(e.chiave, 'scritta'), {class: 'nudo'}),
+    bottone('✕', () => eliminaNomi([e]), {class: 'via-nome', 'aria-label': T.elimina.uno(e.nome), title: T.elimina.uno(e.nome)})))), fuori.length > 1 && bottone(T.elimina.tutti, () => eliminaNomi(fuori)));
   mostraPannello();
   mostraScelta();
   const e = elemento();
@@ -507,6 +567,15 @@ function attivaZoom() {
     else if (tocco && !tocco.mosso && fine === 'pointerup') scegli(tocco.s?.chiave, tocco.s?.parte);
     tocco = null;
   });
+  riquadro.addEventListener('contextmenu', e => {
+    if (trascina || inPosa || scrittura) return;
+    const s = sotto(e.clientX, e.clientY, tocco ? 16 : 6);
+    if (!s) return;
+    e.preventDefault();
+    tocco = null; // una pressione lunga apre il menu e non sceglie altro
+    scegli(s.chiave, s.parte);
+    apriMenu(e.clientX, e.clientY);
+  });
   riquadro.addEventListener('dblclick', e => {
     const s = sotto(e.clientX, e.clientY, 6);
     if (!s || inPosa) return;
@@ -514,6 +583,12 @@ function attivaZoom() {
     scriviSullaMappa();
   });
   riquadro.addEventListener('keydown', e => {
+    if ((e.key === 'ContextMenu' || e.key === 'F10' && e.shiftKey) && elemento() && !inPosa && !scrittura) {
+      const r = (segni(scelto.chiave).at(-1) ?? riquadro).getBoundingClientRect();
+      e.preventDefault();
+      apriMenu(r.left, r.bottom + 4);
+      return;
+    }
     if (e.ctrlKey || e.metaKey || e.altKey || !vista) return;
     const frecce = {ArrowLeft: [80, 0], ArrowRight: [-80, 0], ArrowUp: [0, 80], ArrowDown: [0, -80]}[e.key];
     if (frecce && e.shiftKey && strato) {
@@ -523,7 +598,6 @@ function attivaZoom() {
     } else if (inPosa && e.key === 'Escape') posa(false);
     else if (inPosa && e.key === 'Enter') aggiungiCitta(riquadro.clientWidth / 2, riquadro.clientHeight / 2);
     else if (e.key === 'Escape') scegli(null);
-    else if (e.key === 'Delete' && elemento()?.punto) togliCitta();
     else if (e.key === 'Enter') scriviSullaMappa();
     else if (frecce) mostraVista(sposta(vista, ...frecce, misure()));
     else if (e.key === '+' || e.key === '=') zoomAlCentro(1.25);
@@ -624,6 +698,12 @@ addEventListener('keydown', e => {
   if (k !== 'z' && !ripeti) return;
   e.preventDefault();
   passo(ripeti ? 'ripeti' : 'annulla');
+});
+addEventListener('keydown', e => {
+  // vale ovunque, così funziona anche dopo aver scelto un nome da un elenco; nei campi Canc cancella il testo
+  if (e.key !== 'Delete' && e.key !== 'Backspace' || e.ctrlKey || e.metaKey || e.altKey || inPosa || menu || document.querySelector('dialog[open]') || e.target.matches('input:not([type=radio])') || !elemento()) return;
+  e.preventDefault();
+  eliminaScelto();
 });
 aggiorna();
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(e => console.warn(e));

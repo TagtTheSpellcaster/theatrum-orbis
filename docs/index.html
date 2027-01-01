@@ -4,7 +4,7 @@
 <html lang="it">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-n1iv3Klkp6wWDgVvOGQ2uXBPKf1LoE/kazYOjtnd6yo='; style-src 'sha256-3q3xUJpRQvj8QdTKvyAIa6lOkMW210Q1LxaDtyGriEE='; img-src data: blob:; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-N3o6ioiFBPluU0Tq+qi0WwIX6VkK5fc4jD2GeAkNwas='; style-src 'sha256-uMEE3lquvKGLb2w5mmAjYCHMAKilAHAdca/KDufetO8='; img-src data: blob:; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <title>Theatrum Orbis</title>
@@ -73,6 +73,14 @@ main{flex:1;min-height:0;display:grid;grid-template-columns:240px minmax(0,1fr);
 button.nudo{border:0;padding:2px 0;background:none;color:var(--acc);text-decoration:underline}
 #zoom{display:flex;justify-content:flex-end;gap:6px}
 #zoom button{min-width:36px}
+#menu{position:fixed;z-index:5;display:flex;flex-direction:column;min-width:170px;padding:4px;background:var(--pan);border:1px solid var(--bordo);border-radius:8px;box-shadow:0 4px 16px #0005}
+#menu button{border:0;text-align:left;padding:7px 12px}
+#menu button:hover,#menu button:focus{background:var(--acc);color:var(--on);outline:0}
+.voce{display:flex;justify-content:space-between;align-items:center;gap:6px}
+.voce .nudo{text-align:left;overflow-wrap:anywhere}
+button.via-nome{flex:none;border:0;background:none;padding:2px 9px;color:var(--mut)}
+button.via-nome:hover{color:var(--warn)}
+#comandi ul.voci{padding:0;list-style:none}
 dialog{max-width:32rem;background:var(--pan);color:var(--ink);border:1px solid var(--bordo);border-radius:8px;padding:20px}
 dialog::backdrop{background:#0008}
 dialog h2{font-size:18px}
@@ -91,7 +99,7 @@ footer{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 16px;pa
 <noscript>Theatrum Orbis richiede JavaScript.</noscript>
 <script type="module">
 // Testi dell'interfaccia. Quelli scritti sulla mappa stanno nel motore.
-const VERSIONE = '0.7.0';
+const VERSIONE = '0.8.0';
 
 const T = {
   app: 'Theatrum Orbis',
@@ -105,8 +113,8 @@ const T = {
   semeAiuto: 'Lo stesso seme, con le stesse scelte, ricrea la stessa mappa.',
   montagne: 'Monti', foreste: 'Boschi', acqua: 'Acqua', nomi: 'Mostra i nomi',
   stili: {tolkien: 'Tolkien', antica: 'Mappa antica', futura: 'Fantascientifica'},
-  mappa: 'Mappa. Più e meno per lo zoom, frecce per spostarsi, zero per vederla intera. Maiuscole e frecce spostano l’elemento scelto, Invio ne cambia il nome, Canc toglie una città.',
-  elemento: 'Elemento', nessuno: 'Nessuno', elementoAiuto: 'Scegli un nome o una città dall’elenco o con un clic sulla mappa. Con un doppio clic cambi il nome.',
+  mappa: 'Mappa. Più e meno per lo zoom, frecce per spostarsi, zero per vederla intera. Maiuscole e frecce spostano l’elemento scelto, Invio ne cambia il nome, Canc lo elimina.',
+  elemento: 'Elemento', nessuno: 'Nessuno', elementoAiuto: 'Scegli un nome o una città dall’elenco o con un clic sulla mappa. Doppio clic: cambia il nome. Canc o clic destro: elimina.',
   tipi: {titolo: 'Titolo', continenti: 'Continenti', stati: 'Stati', citta: 'Città', mari: 'Mari', catene: 'Monti', boschi: 'Boschi', laghi: 'Laghi', fiumi: 'Fiumi', ignote: 'Ghiacci'},
   nome: 'Nome', senzaNome: 'senza nome', era: (nome, prima) => `${nome} (era ${prima})`,
   nomeVuoto: 'Senza un nome, sulla mappa non compare alcuna scritta.',
@@ -115,7 +123,11 @@ const T = {
   avvisi: {mare: 'La città è in mare. Nessuna strada la raggiunge.', lago: 'La città è in un lago. Nessuna strada la raggiunge.'},
   citta: {
     aggiungi: 'Aggiungi una città', rinuncia: 'Non aggiungere', guida: 'Fai clic dove vuoi la città. Da tastiera: Invio la mette al centro, Esc rinuncia.',
-    importanza: 'Importanza', ranghi: ['Grande', 'Media', 'Piccola'], togli: 'Togli la città', tolta: nome => `Tolta: ${nome}.`, tolte: 'Città tolte (un clic le rimette)', nomeVicino: 'Nome accanto alla città',
+    importanza: 'Importanza', ranghi: ['Grande', 'Media', 'Piccola'], togli: 'Elimina la città', tolta: nome => `Città eliminata: ${nome}.`, tolte: 'Città eliminate (un clic le rimette)', nomeVicino: 'Nome accanto alla città',
+  },
+  elimina: {
+    nome: 'Elimina il nome', rinomina: 'Cambia nome', menu: nome => `Azioni per ${nome}`, uno: nome => `Elimina ${nome}`, tutti: 'Elimina tutti questi nomi',
+    fatto: nomi => nomi.length === 1 ? `Nome eliminato: ${nomi[0]}.` : `Nomi eliminati: ${nomi.length}.`, elenco: 'Nomi eliminati (un clic li rimette)',
   },
   nonPosto: 'Questo nome non ha trovato posto sulla mappa.', metti: 'Mettilo sulla mappa',
   ripristinaNome: 'Nome originale', ripristinaPosto: 'Posto originale', ripristinaTutto: n => n === 1 ? 'Togli l’unica modifica' : `Togli tutte le ${n} modifiche`,
@@ -1561,6 +1573,9 @@ function senzaCitta(mappa, chiave) {
   return {...mappa, modifiche};
 }
 
+/** Elimina dei nomi: gli elementi restano sulla mappa, senza scritta. */
+const senzaNomi = (mappa, chiavi) => chiavi.reduce((m, k) => conModifica(m, k, {nome: ''}), mappa);
+
 const oggetto = v => v !== null && typeof v === 'object' && !Array.isArray(v);
 const coppia = v => Array.isArray(v) && v.length === 2 && v.every(n => Number.isFinite(n) && Math.abs(n) < 5000);
 const REGOLE_MODIFICA = {nome: v => typeof v === 'string' && v.length <= NOME_MASSIMO, punto: coppia, scritta: coppia, rango: v => [0, 1, 2].includes(v), tolta: v => v === true};
@@ -1775,7 +1790,7 @@ const modifica = cambi => { if (storia.cambia(conModifica(storia.attuale, scelto
 
 function scegli(chiave, parte) {
   fissaSpostamento();
-  scelto = chiave ? {chiave, parte} : null;
+  scelto = chiave ? {chiave, parte, voluta: parte} : null;
   const e = elemento();
   if (e) {
     if (!e.punto) scelto.parte = 'scritta'; else if (parte !== 'scritta' || !e.centro) scelto.parte = 'punto';
@@ -1792,8 +1807,8 @@ const dettagli = h('div', {class: 'colonna'});
 const orfane = h('p', {class: 'mut'});
 const togliTutto = bottone('', () => { fissaSpostamento(); if (storia.cambia({...storia.attuale, modifiche: {}})) aggiorna(); });
 const bottoneCitta = bottone(T.citta.aggiungi, () => posa(!inPosa));
-const tolte = h('div', {hidden: true});
-const pannello = h('div', {class: 'colonna'}, h('label', {}, T.elemento, elenco), dettagli, bottoneCitta, tolte, orfane, togliTutto);
+const tolte = h('div', {hidden: true}), nomiTolti = h('div', {hidden: true});
+const pannello = h('div', {class: 'colonna'}, h('label', {}, T.elemento, elenco), dettagli, bottoneCitta, tolte, nomiTolti, orfane, togliTutto);
 
 function rinominaScelto(testo) {
   const e = elemento(), v = testo.trim();
@@ -1831,6 +1846,56 @@ function togliCitta() {
   scelto = null;
   if (storia.cambia(senzaCitta(storia.attuale, e.chiave))) aggiorna().then(() => annuncia(T.citta.tolta(e.nome.trim() || T.senzaNome)));
   riquadro.focus({preventScroll: true});
+}
+
+/* ---------- eliminazione ---------- */
+
+/** Elimina i nomi degli elementi dati; si rimettono da «Nomi eliminati» o con «Annulla». */
+function eliminaNomi(elementi) {
+  if (!elementi.length) return;
+  annullaSpostamento();
+  scelto = null;
+  const nomi = elementi.map(e => e.nome.trim());
+  if (storia.cambia(senzaNomi(storia.attuale, elementi.map(e => e.chiave)))) aggiorna().then(() => annuncia(T.elimina.fatto(nomi)));
+}
+/** Canc: di una città elimina il nome o la città intera, secondo la parte scelta. */
+function eliminaScelto() {
+  const e = elemento();
+  if (!e) return;
+  // un nome senza posto sposta la città, ma chi lo sceglie dall'elenco vuole eliminare il nome
+  if (e.punto && scelto.parte === 'punto' && !(scelto.voluta === 'scritta' && !e.centro)) togliCitta();
+  else if (e.nome.trim()) eliminaNomi([e]);
+}
+
+let menu = null;
+function chiudiMenu(torna) {
+  if (!menu) return;
+  const m = menu;
+  menu = null; // prima di togliere il menu, che perdendo il fuoco richiamerebbe questa funzione
+  m.remove();
+  if (torna) riquadro.focus({preventScroll: true});
+}
+/** Il menu dell'elemento scelto, nel punto dato della finestra. */
+function apriMenu(x, y) {
+  const e = elemento();
+  if (!e) return;
+  chiudiMenu(false);
+  const voci = [[T.elimina.rinomina, scriviSullaMappa], e.nome.trim() && [T.elimina.nome, () => eliminaNomi([e])], e.punto && [T.citta.togli, togliCitta]].filter(Boolean)
+    .map(([testo, azione]) => bottone(testo, () => { chiudiMenu(true); azione(); }, {role: 'menuitem', tabindex: '-1'}));
+  menu = h('div', {id: 'menu', role: 'menu', 'aria-label': T.elimina.menu(e.nome.trim() || T.senzaNome),
+    onfocusout: ev => { if (!menu?.contains(ev.relatedTarget)) chiudiMenu(false); }, oncontextmenu: ev => ev.preventDefault(),
+    onkeydown: ev => {
+      const ora = voci.indexOf(document.activeElement), verso = {ArrowDown: ora + 1, ArrowUp: ora - 1, Home: 0, End: -1}[ev.key];
+      if (verso !== undefined) voci.at(verso % voci.length).focus();
+      else if (ev.key === 'Escape' || ev.key === 'Tab') chiudiMenu(true);
+      else return;
+      ev.preventDefault();
+      ev.stopPropagation();
+    }}, voci);
+  document.body.append(menu);
+  menu.style.left = `${Math.max(4, Math.min(x, innerWidth - menu.offsetWidth - 4))}px`;
+  menu.style.top = `${Math.max(4, Math.min(y, innerHeight - menu.offsetHeight - 4))}px`;
+  voci[0].focus({preventScroll: true});
 }
 
 /* ---------- nome scritto sulla mappa ---------- */
@@ -1906,6 +1971,13 @@ function mostraPannello() {
     modifica({tolta: null});
   }, {class: 'nudo'})))));
   for (const c of via) note.add(c.chiave);
+  const muti = tutti.filter(x => !x.nome.trim() && x.originale.trim() && !x.aggiunta);
+  nomiTolti.hidden = !muti.length;
+  nomiTolti.replaceChildren(h('h2', {}, T.elimina.elenco), h('ul', {}, muti.map(x => h('li', {}, bottone(x.originale, () => {
+    fissaSpostamento();
+    scelto = {chiave: x.chiave, parte: 'scritta'};
+    modifica({nome: null});
+  }, {class: 'nudo'})))));
   const perse = tutti.length ? Object.keys(m).filter(k => !note.has(k)) : [];
   orfane.hidden = !perse.length;
   orfane.textContent = `${T.orfane}: ${perse.map(k => m[k].nome || k.slice(k.indexOf('/') + 1)).join(', ')}.`;
@@ -1930,6 +2002,7 @@ function mostraPannello() {
     h('div', {class: 'fila'}, sue.nome !== undefined && !e.aggiunta && bottone(T.ripristinaNome, () => { fissaSpostamento(); modifica({nome: null}); }),
       e.aggiunta ? sue.scritta && bottone(T.citta.nomeVicino, () => { annullaSpostamento(); modifica({scritta: null}); })
         : (sue.punto || sue.scritta) && bottone(T.ripristinaPosto, () => { annullaSpostamento(); modifica({punto: null, scritta: null}); }),
+      e.nome.trim() && bottone(T.elimina.nome, () => eliminaNomi([e])),
       e.punto && bottone(T.citta.togli, togliCitta)),
   ].flat().filter(Boolean);
   const sceglieva = document.activeElement?.id === 'importanza';
@@ -2082,7 +2155,9 @@ async function aggiorna() {
   attesa.hidden = true;
   for (const b of esporta) b.disabled = false;
   senzaPosto.hidden = !disegno.senzaPosto.length;
-  senzaPosto.replaceChildren(h('h2', {}, T.senzaPosto), h('ul', {}, disegno.elementi.filter(e => e.vicino && e.nome.trim() && !e.centro).map(e => h('li', {}, bottone(e.nome, () => scegli(e.chiave, 'scritta'), {class: 'nudo'})))));
+  const fuori = disegno.elementi.filter(e => e.vicino && e.nome.trim() && !e.centro);
+  senzaPosto.replaceChildren(h('h2', {}, T.senzaPosto), h('ul', {class: 'voci'}, fuori.map(e => h('li', {class: 'voce'}, bottone(e.nome, () => scegli(e.chiave, 'scritta'), {class: 'nudo'}),
+    bottone('✕', () => eliminaNomi([e]), {class: 'via-nome', 'aria-label': T.elimina.uno(e.nome), title: T.elimina.uno(e.nome)})))), fuori.length > 1 && bottone(T.elimina.tutti, () => eliminaNomi(fuori)));
   mostraPannello();
   mostraScelta();
   const e = elemento();
@@ -2157,6 +2232,15 @@ function attivaZoom() {
     else if (tocco && !tocco.mosso && fine === 'pointerup') scegli(tocco.s?.chiave, tocco.s?.parte);
     tocco = null;
   });
+  riquadro.addEventListener('contextmenu', e => {
+    if (trascina || inPosa || scrittura) return;
+    const s = sotto(e.clientX, e.clientY, tocco ? 16 : 6);
+    if (!s) return;
+    e.preventDefault();
+    tocco = null; // una pressione lunga apre il menu e non sceglie altro
+    scegli(s.chiave, s.parte);
+    apriMenu(e.clientX, e.clientY);
+  });
   riquadro.addEventListener('dblclick', e => {
     const s = sotto(e.clientX, e.clientY, 6);
     if (!s || inPosa) return;
@@ -2164,6 +2248,12 @@ function attivaZoom() {
     scriviSullaMappa();
   });
   riquadro.addEventListener('keydown', e => {
+    if ((e.key === 'ContextMenu' || e.key === 'F10' && e.shiftKey) && elemento() && !inPosa && !scrittura) {
+      const r = (segni(scelto.chiave).at(-1) ?? riquadro).getBoundingClientRect();
+      e.preventDefault();
+      apriMenu(r.left, r.bottom + 4);
+      return;
+    }
     if (e.ctrlKey || e.metaKey || e.altKey || !vista) return;
     const frecce = {ArrowLeft: [80, 0], ArrowRight: [-80, 0], ArrowUp: [0, 80], ArrowDown: [0, -80]}[e.key];
     if (frecce && e.shiftKey && strato) {
@@ -2173,7 +2263,6 @@ function attivaZoom() {
     } else if (inPosa && e.key === 'Escape') posa(false);
     else if (inPosa && e.key === 'Enter') aggiungiCitta(riquadro.clientWidth / 2, riquadro.clientHeight / 2);
     else if (e.key === 'Escape') scegli(null);
-    else if (e.key === 'Delete' && elemento()?.punto) togliCitta();
     else if (e.key === 'Enter') scriviSullaMappa();
     else if (frecce) mostraVista(sposta(vista, ...frecce, misure()));
     else if (e.key === '+' || e.key === '=') zoomAlCentro(1.25);
@@ -2274,6 +2363,12 @@ addEventListener('keydown', e => {
   if (k !== 'z' && !ripeti) return;
   e.preventDefault();
   passo(ripeti ? 'ripeti' : 'annulla');
+});
+addEventListener('keydown', e => {
+  // vale ovunque, così funziona anche dopo aver scelto un nome da un elenco; nei campi Canc cancella il testo
+  if (e.key !== 'Delete' && e.key !== 'Backspace' || e.ctrlKey || e.metaKey || e.altKey || inPosa || menu || document.querySelector('dialog[open]') || e.target.matches('input:not([type=radio])') || !elemento()) return;
+  e.preventDefault();
+  eliminaScelto();
 });
 aggiorna();
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(e => console.warn(e));

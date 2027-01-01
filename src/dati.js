@@ -37,6 +37,9 @@ export function senzaCitta(mappa, chiave) {
   return {...mappa, modifiche};
 }
 
+/** Elimina dei nomi: gli elementi restano sulla mappa, senza scritta. */
+export const senzaNomi = (mappa, chiavi) => chiavi.reduce((m, k) => conModifica(m, k, {nome: ''}), mappa);
+
 const oggetto = v => v !== null && typeof v === 'object' && !Array.isArray(v);
 const coppia = v => Array.isArray(v) && v.length === 2 && v.every(n => Number.isFinite(n) && Math.abs(n) < 5000);
 const REGOLE_MODIFICA = {nome: v => typeof v === 'string' && v.length <= NOME_MASSIMO, punto: coppia, scritta: coppia, rango: v => [0, 1, 2].includes(v), tolta: v => v === true};

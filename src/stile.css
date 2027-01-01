@@ -61,6 +61,14 @@ main{flex:1;min-height:0;display:grid;grid-template-columns:240px minmax(0,1fr);
 button.nudo{border:0;padding:2px 0;background:none;color:var(--acc);text-decoration:underline}
 #zoom{display:flex;justify-content:flex-end;gap:6px}
 #zoom button{min-width:36px}
+#menu{position:fixed;z-index:5;display:flex;flex-direction:column;min-width:170px;padding:4px;background:var(--pan);border:1px solid var(--bordo);border-radius:8px;box-shadow:0 4px 16px #0005}
+#menu button{border:0;text-align:left;padding:7px 12px}
+#menu button:hover,#menu button:focus{background:var(--acc);color:var(--on);outline:0}
+.voce{display:flex;justify-content:space-between;align-items:center;gap:6px}
+.voce .nudo{text-align:left;overflow-wrap:anywhere}
+button.via-nome{flex:none;border:0;background:none;padding:2px 9px;color:var(--mut)}
+button.via-nome:hover{color:var(--warn)}
+#comandi ul.voci{padding:0;list-style:none}
 dialog{max-width:32rem;background:var(--pan);color:var(--ink);border:1px solid var(--bordo);border-radius:8px;padding:20px}
 dialog::backdrop{background:#0008}
 dialog h2{font-size:18px}

@@ -63,6 +63,7 @@ Le app dello stesso account condividono l'origine `*.github.io`, quindi anche lo
 | 0.5 | Quantità d'acqua, formato versione 2 |
 | 0.6 | Stile fantascientifico, anche per il planisfero |
 | 0.7 | Correzioni dalle verifiche: Firefox, telefono, tastiera, contrasto |
+| 0.8 | Nomi eliminabili con Canc, clic destro e dall'elenco |
 | 1.0 | Prima versione definitiva; da qui la geografia non cambia più senza un nuovo `MOTORE` |
 | Poi | Lettura delle schede di Orbis Fictus e assegnazione ai luoghi; integrazione in Orbis Fictus (modifica da fare in quel repository) |
 

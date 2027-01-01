@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {nuovaMappa, conScelte, conModifica, conCitta, senzaCitta, leggiMappa, scriviMappa, nomeFile, semeACaso, Storia} from '../src/dati.js';
+import {nuovaMappa, conScelte, conModifica, conCitta, senzaCitta, senzaNomi, leggiMappa, scriviMappa, nomeFile, semeACaso, Storia} from '../src/dati.js';
 import {T} from '../src/testi.js';
 
 test('scrivere e rileggere dà la stessa mappa', () => {
@@ -88,4 +88,11 @@ test('nomi dei file e semi casuali', () => {
   assert.equal(nomeFile('Città / d’Oro', 'svg'), 'città-d-oro.svg');
   assert.equal(nomeFile('..', 'png'), 'mappa.png');
   for (let k = 0; k < 50; k++) assert.match(semeACaso(), /^[a-z0-9]{6}$/);
+});
+
+test('nomi eliminati: resta il posto, e si rimettono', () => {
+  const a = conModifica(nuovaMappa(), 'citta/A', {punto: [1, 2], nome: 'B'}), b = senzaNomi(a, ['citta/A', 'mari/C']);
+  assert.deepEqual(b.modifiche, {'citta/A': {punto: [1, 2], nome: ''}, 'mari/C': {nome: ''}});
+  assert.deepEqual(leggiMappa(scriviMappa(b)).mappa, b);
+  assert.deepEqual(conModifica(b, 'mari/C', {nome: null}).modifiche, {'citta/A': {punto: [1, 2], nome: ''}});
 });

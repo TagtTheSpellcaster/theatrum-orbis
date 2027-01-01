@@ -13,8 +13,8 @@ export const T = {
   semeAiuto: 'Lo stesso seme, con le stesse scelte, ricrea la stessa mappa.',
   montagne: 'Monti', foreste: 'Boschi', acqua: 'Acqua', nomi: 'Mostra i nomi',
   stili: {tolkien: 'Tolkien', antica: 'Mappa antica', futura: 'Fantascientifica'},
-  mappa: 'Mappa. Più e meno per lo zoom, frecce per spostarsi, zero per vederla intera. Maiuscole e frecce spostano l’elemento scelto, Invio ne cambia il nome, Canc toglie una città.',
-  elemento: 'Elemento', nessuno: 'Nessuno', elementoAiuto: 'Scegli un nome o una città dall’elenco o con un clic sulla mappa. Con un doppio clic cambi il nome.',
+  mappa: 'Mappa. Più e meno per lo zoom, frecce per spostarsi, zero per vederla intera. Maiuscole e frecce spostano l’elemento scelto, Invio ne cambia il nome, Canc lo elimina.',
+  elemento: 'Elemento', nessuno: 'Nessuno', elementoAiuto: 'Scegli un nome o una città dall’elenco o con un clic sulla mappa. Doppio clic: cambia il nome. Canc o clic destro: elimina.',
   tipi: {titolo: 'Titolo', continenti: 'Continenti', stati: 'Stati', citta: 'Città', mari: 'Mari', catene: 'Monti', boschi: 'Boschi', laghi: 'Laghi', fiumi: 'Fiumi', ignote: 'Ghiacci'},
   nome: 'Nome', senzaNome: 'senza nome', era: (nome, prima) => `${nome} (era ${prima})`,
   nomeVuoto: 'Senza un nome, sulla mappa non compare alcuna scritta.',
@@ -23,7 +23,11 @@ export const T = {
   avvisi: {mare: 'La città è in mare. Nessuna strada la raggiunge.', lago: 'La città è in un lago. Nessuna strada la raggiunge.'},
   citta: {
     aggiungi: 'Aggiungi una città', rinuncia: 'Non aggiungere', guida: 'Fai clic dove vuoi la città. Da tastiera: Invio la mette al centro, Esc rinuncia.',
-    importanza: 'Importanza', ranghi: ['Grande', 'Media', 'Piccola'], togli: 'Togli la città', tolta: nome => `Tolta: ${nome}.`, tolte: 'Città tolte (un clic le rimette)', nomeVicino: 'Nome accanto alla città',
+    importanza: 'Importanza', ranghi: ['Grande', 'Media', 'Piccola'], togli: 'Elimina la città', tolta: nome => `Città eliminata: ${nome}.`, tolte: 'Città eliminate (un clic le rimette)', nomeVicino: 'Nome accanto alla città',
+  },
+  elimina: {
+    nome: 'Elimina il nome', rinomina: 'Cambia nome', menu: nome => `Azioni per ${nome}`, uno: nome => `Elimina ${nome}`, tutti: 'Elimina tutti questi nomi',
+    fatto: nomi => nomi.length === 1 ? `Nome eliminato: ${nomi[0]}.` : `Nomi eliminati: ${nomi.length}.`, elenco: 'Nomi eliminati (un clic li rimette)',
   },
   nonPosto: 'Questo nome non ha trovato posto sulla mappa.', metti: 'Mettilo sulla mappa',
   ripristinaNome: 'Nome originale', ripristinaPosto: 'Posto originale', ripristinaTutto: n => n === 1 ? 'Togli l’unica modifica' : `Togli tutte le ${n} modifiche`,

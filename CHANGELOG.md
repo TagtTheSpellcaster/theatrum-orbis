@@ -1,5 +1,12 @@
 # Modifiche
 
+## 0.8.0 – 2027-01-01
+
+- Ogni nome si elimina con un clic e `Canc`, oppure con il clic destro e «Elimina il nome». Per le città conta dove si fa clic: sul nome si elimina il nome, sul simbolo la città.
+- I nomi senza posto sulla mappa si eliminano dal loro elenco, uno alla volta o tutti insieme.
+- I nomi eliminati restano in un elenco e si rimettono con un clic.
+- Il menu del clic destro permette anche di cambiare nome e di eliminare una città. Si apre pure con una pressione lunga o con il tasto Menu.
+
 ## 0.7.0 – 2027-01-01
 
 Verifiche in Firefox, da sola tastiera e sui contrasti, con queste correzioni:
