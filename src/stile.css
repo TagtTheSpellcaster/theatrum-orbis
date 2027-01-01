@@ -43,6 +43,8 @@ main{flex:1;min-height:0;display:grid;grid-template-columns:240px minmax(0,1fr);
 #foglio svg{position:absolute;left:0;top:0}
 #foglio [data-k]{cursor:pointer}
 #foglio .via{visibility:hidden}
+#scrittura{position:absolute;z-index:1;padding:2px 8px;text-align:center;background:#faf4e2;color:#221d18;border:2px solid #2b62b8;user-select:text;font-family:'Palatino Linotype','Book Antiqua',Palatino,'URW Palladio L',serif}
+#scrittura::placeholder{color:#625f58}
 #scelta{pointer-events:none;overflow:visible;will-change:transform}
 #scelta rect{fill:#2b62b81f;stroke:#2b62b8;stroke-width:2px;vector-effect:non-scaling-stroke}
 .colonna{display:flex;flex-direction:column;gap:10px}

@@ -134,9 +134,55 @@ const orfane = h('p', {class: 'mut'});
 const togliTutto = bottone('', () => { fissaSpostamento(); if (storia.cambia({...storia.attuale, modifiche: {}})) aggiorna(); });
 const pannello = h('div', {class: 'colonna'}, h('label', {}, T.elemento, elenco), dettagli, orfane, togliTutto);
 
-function confermaNome() {
-  const e = elemento(), v = nome.value.trim();
+function rinominaScelto(testo) {
+  const e = elemento(), v = testo.trim();
   if (e && v !== e.nome) { fissaSpostamento(); modifica({nome: v === e.originale ? null : v}); }
+}
+function confermaNome() { rinominaScelto(nome.value); }
+
+/* ---------- nome scritto sulla mappa ---------- */
+
+let scrittura = null; // il campo aperto sopra la scritta
+function scriviSullaMappa() {
+  const e = elemento();
+  if (!e || scrittura) return;
+  fissaSpostamento();
+  const chiudi = (conferma, torna) => {
+    if (scrittura !== campo) return;
+    scrittura = null; // prima di togliere il campo, che perdendo il cursore richiamerebbe questa funzione
+    campo.remove();
+    mostraScelta();
+    if (torna) riquadro.focus({preventScroll: true});
+    if (conferma) rinominaScelto(campo.value);
+  };
+  const campo = h('input', {type: 'text', id: 'scrittura', maxlength: NOME_MASSIMO, autocomplete: 'off', spellcheck: 'false', 'aria-label': T.nome, placeholder: e.originale,
+    oninput: collocaScrittura, onblur: () => chiudi(true, false), onpointerdown: ev => ev.stopPropagation(), ondblclick: ev => ev.stopPropagation(),
+    onkeydown: ev => {
+      ev.stopPropagation(); // i tasti scrivono, non muovono la mappa
+      if (ev.isComposing) return;
+      if (ev.key === 'Enter') chiudi(true, true); else if (ev.key === 'Escape') chiudi(false, true);
+    }});
+  campo.value = e.nome;
+  scrittura = campo;
+  strato?.remove();
+  strato = null;
+  for (const x of segni(e.chiave)) if (!('punto' in x.dataset)) x.classList.add('via');
+  riquadro.append(campo);
+  collocaScrittura();
+  campo.focus({preventScroll: true});
+  campo.select();
+}
+/** Tiene il campo sopra la scritta, anche durante lo zoom, e dentro il riquadro. */
+function collocaScrittura() {
+  if (!scrittura) return;
+  const suoi = segni(scelto.chiave), segno = suoi.find(x => !('punto' in x.dataset)) ?? suoi[0], q = riquadro.getBoundingClientRect(), {l, a} = misure();
+  const r = segno?.getBoundingClientRect() ?? {left: q.left + l / 2, top: q.top + a / 2, width: 0, height: 0};
+  const corpo = Math.max(16, Math.min(40, (parseFloat(segno?.getAttribute('font-size')) || 12) * vista.k)), s = scrittura.style;
+  s.fontSize = `${corpo}px`;
+  const w = Math.min(l - 8, Math.max(140, r.width + 24, (scrittura.value.length + 3) * corpo * .6));
+  s.width = `${w}px`;
+  s.left = `${Math.max(4, Math.min(l - w - 4, r.left - q.left + (r.width - w) / 2))}px`;
+  s.top = `${Math.max(4, Math.min(a - scrittura.offsetHeight - 4, r.top - q.top + (r.height - scrittura.offsetHeight) / 2))}px`;
 }
 
 function mostraPannello() {
@@ -320,6 +366,7 @@ function mostraVista(v) {
   vista = v;
   foglio.classList.add('mosso');
   foglio.style.transform = `translate(${v.x}px, ${v.y}px) scale(${v.k})`;
+  collocaScrittura();
   clearTimeout(fermo);
   fermo = setTimeout(() => foglio.classList.remove('mosso'), 200);
 }
@@ -375,7 +422,12 @@ function attivaZoom() {
     else if (tocco && !tocco.mosso && fine === 'pointerup') scegli(tocco.s?.chiave, tocco.s?.parte);
     tocco = null;
   });
-  riquadro.addEventListener('dblclick', () => { if (scelto) { nome.focus(); nome.select(); } });
+  riquadro.addEventListener('dblclick', e => {
+    const s = sotto(e.clientX, e.clientY, 6);
+    if (!s) return;
+    if (s.chiave !== scelto?.chiave) scegli(s.chiave, s.parte);
+    scriviSullaMappa();
+  });
   riquadro.addEventListener('keydown', e => {
     if (e.ctrlKey || e.metaKey || e.altKey || !vista) return;
     const frecce = {ArrowLeft: [80, 0], ArrowRight: [-80, 0], ArrowUp: [0, 80], ArrowDown: [0, -80]}[e.key];
@@ -384,6 +436,7 @@ function attivaZoom() {
       clearTimeout(attesaTasti);
       attesaTasti = setTimeout(fissaSpostamento, 600);
     } else if (e.key === 'Escape') scegli(null);
+    else if (e.key === 'Enter') scriviSullaMappa();
     else if (frecce) mostraVista(sposta(vista, ...frecce, misure()));
     else if (e.key === '+' || e.key === '=') zoomAlCentro(1.25);
     else if (e.key === '-') zoomAlCentro(1 / 1.25);

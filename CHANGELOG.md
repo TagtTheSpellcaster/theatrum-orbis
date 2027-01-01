@@ -1,5 +1,9 @@
 # Modifiche
 
+## 0.2.1 – 2027-01-01
+
+- Il doppio clic su un nome o su una città apre la scrittura sulla mappa, al posto del nome, invece di rimandare ai comandi. Da tastiera basta `Invio`.
+
 ## 0.2.0 – 2027-01-01
 
 - Ogni nome si può cambiare, compreso il titolo: l'elemento si sceglie con un clic sulla mappa o da un elenco.
