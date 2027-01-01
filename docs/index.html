@@ -4,7 +4,7 @@
 <html lang="it">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-eCI52LhFeKlalBPWuTPf0QSs9oKFOSZdGUk83KkAwRY='; style-src 'sha256-8+WsjMGGVrfy2Y/ismsCltazNHTKqD+rEBACOwYdHP4='; img-src data: blob:; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-U9i5HdEm9FTo4msnUJhQIMdnytLbyFdNY6mTKiUlhd0='; style-src 'sha256-8+WsjMGGVrfy2Y/ismsCltazNHTKqD+rEBACOwYdHP4='; img-src data: blob:; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <title>Theatrum Orbis</title>
@@ -98,7 +98,7 @@ footer{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 16px;pa
 <noscript>Theatrum Orbis richiede JavaScript.</noscript>
 <script type="module">
 // Testi dell'interfaccia. Quelli scritti sulla mappa stanno nel motore.
-const VERSIONE = '1.1.0';
+const VERSIONE = '1.2.0';
 
 const T = {
   app: 'Theatrum Orbis',
@@ -119,7 +119,7 @@ const T = {
   nomeVuoto: 'Senza un nome, sulla mappa non compare alcuna scritta.',
   sposta: 'Che cosa spostare', parti: {punto: 'La città', scritta: 'Il suo nome'},
   spostaAiuto: 'Trascina l’elemento scelto sulla mappa, oppure usa Maiuscole e frecce.',
-  forme: {angolo: 'Inclinazione', curva: 'Curvatura', originale: 'Forma originale', misura: {angolo: v => `${v}°`, curva: v => `${v}%`}},
+  forme: {angolo: 'Inclinazione', curva: 'Curvatura', dimensione: 'Dimensione', originale: 'Forma originale', misura: {angolo: v => `${v}°`, curva: v => `${v}%`, dimensione: v => `${v}%`}},
   avvisi: {mare: 'La città è in mare. Nessuna strada la raggiunge.', lago: 'La città è in un lago. Nessuna strada la raggiunge.'},
   citta: {
     aggiungi: 'Aggiungi una città', rinuncia: 'Non aggiungere', guida: 'Fai clic dove vuoi la città. Da tastiera: Invio la mette al centro, Esc rinuncia.',
@@ -1124,6 +1124,17 @@ const Disegno = (() => {
     return !s.g && !nuova.angolo && !nuova.curva ? s : {...s, righe: null, dritta: !s.g, g: arco(...capi(centroScritta(s), nuova))};
   }
 
+  /** Porta una scritta a `dimensione` centesimi della misura del disegno. Il centro resta fermo; il nome accanto a una città cresce
+      dalla parte opposta al segno. `crescita` è di quanto si sposta il centro a ogni raddoppio. */
+  function ingrandisci(s, dimensione = 100) {
+    const f = dimensione / 100, crescita = s.tipo === 'citta' && !s.g ? [({inizio: .5, fine: -.5}[s.allinea] ?? 0) * s.w, (s.sale ?? 0) * s.corpo * .75] : [0, 0];
+    if (f === 1) return {...s, dimensione, crescita};
+    const c = centroScritta(s), w = s.w * f, nuova = {...s, dimensione, crescita, corpo: Math.round(s.corpo * f * 100) / 100, spazio: s.spazio * f};
+    if (s.g) nuova.g = s.g.map(p => [c[0] + (p[0] - c[0]) * f, c[1] + (p[1] - c[1]) * f]);
+    else Object.assign(nuova, {w, x: s.righe ? s.x : c[0] - w / 2});
+    return porta(nuova, [c[0] + crescita[0] * (f - 1), c[1] + crescita[1] * (f - 1)]);
+  }
+
   /** Cerca il posto migliore attorno a una città; null se non c'è. */
   function scriviCitta(c, posti, antica, mondo) {
     const corpo = corpoCitta(c, mondo), w = larghezza(c.nome, corpo), h = corpo * .75, d = antica && c.rango < 2 ? 11 : 7, su = antica && c.rango < 2 ? 20 : 8;
@@ -1131,7 +1142,8 @@ const Disegno = (() => {
       .map(([x, y], i) => ({x, y, i, k: posti.costo(posti.riquadro(x, y - h, w, h + 2)) + i * .06})).sort((a, b) => a.k - b.k)[0];
     if (p.k === Infinity) return null;
     posti.occupa(posti.riquadro(p.x, p.y - h, w, h + 2));
-    return {chiave: c.chiave, tipo: c.tipo, rango: c.rango, testo: c.nome, x: p.x, y: p.y, w, corpo, spazio: 0, allinea: p.i === 2 || p.i === 3 ? 'centro' : p.i === 1 || p.i > 5 ? 'fine' : 'inizio'};
+    return {chiave: c.chiave, tipo: c.tipo, rango: c.rango, testo: c.nome, x: p.x, y: p.y, w, corpo, spazio: 0, allinea: p.i === 2 || p.i === 3 ? 'centro' : p.i === 1 || p.i > 5 ? 'fine' : 'inizio',
+      sale: [.5, .5, 0, 1, 0, 1, 0, 1][p.i]}; // quanta parte dell'altezza sta sotto il punto da cui il nome cresce
   }
 
   /** Scritta senza un posto trovato dal programma: la colloca l'autore, e parte da un punto vicino all'elemento. */
@@ -1312,8 +1324,8 @@ const Disegno = (() => {
       if (!di && !dove) continue;
       let s = di && di.rango === e.rango ? di : scrittaLibera(e, t, antica);
       if (testo !== s.testo) s = rinomina(s, testo);
-      s = piega(s, e.modifica);
-      if (dove) s = porta(s, e.tipo === 'citta' ? [e.x + dove[0], e.y + dove[1]] : dove);
+      s = piega(ingrandisci(s, e.modifica?.dimensione), e.modifica);
+      if (dove) s = {...porta(s, e.tipo === 'citta' ? [e.x + dove[0], e.y + dove[1]] : dove), crescita: [0, 0]};
       scritte.push(s);
       posti.occupa(areaScritta(s, posti));
     }
@@ -1321,7 +1333,10 @@ const Disegno = (() => {
     for (const c of cerca) {
       // una città spostata a mano tiene il suo nome anche dove non c'è spazio
       const s = scriviCitta(c, posti, antica, t.mondo) ?? (c.spostata ? scrittaLibera(c, t, antica) : null);
-      if (s) scritte.push(piega(s.x || s.y ? s : porta(s, [c.x + 11 + s.w / 2, c.y + 4]), c.modifica));
+      if (!s) continue;
+      const messa = piega(ingrandisci(s.x || s.y ? s : {...porta(s, [c.x + 11 + s.w / 2, c.y + 4]), allinea: 'inizio', sale: .5}, c.modifica?.dimensione), c.modifica);
+      scritte.push(messa);
+      if (messa.dimensione !== 100) posti.occupa(areaScritta(messa, posti));
     }
     return scritte;
   }
@@ -1455,7 +1470,7 @@ const Disegno = (() => {
     const poste = new Map(scritte.filter(s => s.chiave).map(s => [s.chiave, s]));
     const elementi = T.TIPI.flatMap(tipo => t[tipo]).filter(e => e.chiave).map(e => {
       const i = e.tipo === 'citta' ? e.i : -1, s = poste.get(e.chiave);
-      return {chiave: e.chiave, tipo: e.tipo, nome: e.nome, originale: e.originale, centro: s ? centroScritta(s) : null, forma: s ? {...formaDi(s), dritta: s.dritta ?? !s.g} : null, vicino: vicino(e, t), rango: e.rango, aggiunta: e.aggiunta === true,
+      return {chiave: e.chiave, tipo: e.tipo, nome: e.nome, originale: e.originale, centro: s ? centroScritta(s) : null, forma: s ? {...formaDi(s), dritta: s.dritta ?? !s.g, dimensione: s.dimensione, crescita: s.crescita} : null, vicino: vicino(e, t), rango: e.rango, aggiunta: e.aggiunta === true,
         punto: i < 0 ? null : [e.x, e.y], avviso: i < 0 ? null : !t.terra(i) ? 'mare' : t.lago[i] ? 'lago' : null};
     });
     elementi.unshift({chiave: `titolo/${t.titoloOriginale}`, tipo: 'titolo', nome: t.titolo, originale: t.titoloOriginale, centro: null, forma: null, vicino: null, punto: null, avviso: null});
@@ -1603,7 +1618,7 @@ const cambiaGeografia = (mappa, scelte) => ['seme', 'forma', 'montagne', 'forest
 /** Applica delle scelte. Con un'altra geografia le modifiche a mano non hanno più oggetto, e il motore è quello attuale. */
 const conScelte = (mappa, scelte) => ({...mappa, ...scelte, ...(cambiaGeografia(mappa, scelte) && {motore: MOTORE, modifiche: {}})});
 
-/** Cambia nome, `punto`, `scritta` o forma (`angolo`, `curva`) di un elemento; null toglie la modifica e ripristina l'originale. */
+/** Cambia nome, `punto`, `scritta` o forma (`angolo`, `curva`, `dimensione`) di un elemento; null toglie la modifica e ripristina l'originale. */
 function conModifica(mappa, chiave, cambi) {
   const modifiche = {...mappa.modifiche}, resto = Object.entries({...modifiche[chiave], ...cambi}).filter(([, v]) => v !== null);
   delete modifiche[chiave];
@@ -1628,10 +1643,13 @@ const senzaNomi = (mappa, chiavi) => chiavi.reduce((m, k) => conModifica(m, k, {
 
 const oggetto = v => v !== null && typeof v === 'object' && !Array.isArray(v);
 const coppia = v => Array.isArray(v) && v.length === 2 && v.every(n => Number.isFinite(n) && Math.abs(n) < 5000);
+/** Limiti di `dimensione`, in centesimi della misura del disegno. */
+const DIMENSIONE_MINIMA = 50, DIMENSIONE_MASSIMA = 200;
 /** Limiti di `angolo`, in gradi, e di `curva`, in centesimi della lunghezza. */
 const ANGOLO_MASSIMO = 90, CURVA_MASSIMA = 50;
 const entro = limite => v => Number.isFinite(v) && Math.abs(v) <= limite;
-const REGOLE_MODIFICA = {nome: v => typeof v === 'string' && v.length <= NOME_MASSIMO, punto: coppia, scritta: coppia, rango: v => [0, 1, 2].includes(v), tolta: v => v === true, angolo: entro(ANGOLO_MASSIMO), curva: entro(CURVA_MASSIMA)};
+const REGOLE_MODIFICA = {nome: v => typeof v === 'string' && v.length <= NOME_MASSIMO, punto: coppia, scritta: coppia, rango: v => [0, 1, 2].includes(v), tolta: v => v === true, angolo: entro(ANGOLO_MASSIMO), curva: entro(CURVA_MASSIMA),
+  dimensione: v => v >= DIMENSIONE_MINIMA && v <= DIMENSIONE_MASSIMA && Number.isFinite(v)};
 /** Tiene le modifiche leggibili e quelle con campi sconosciuti; `intere` è falso se ne ha scartata qualche parte. */
 function leggiModifiche(dati) {
   if (dati === undefined) return {modifiche: {}, intere: true};
@@ -2013,12 +2031,12 @@ function sceltaImportanza(e) {
   return h('label', {}, T.citta.importanza, s);
 }
 
-/** Un cursore per `angolo` o `curva`: muovendolo si vede subito la scritta, lasciandolo la modifica entra nella mappa. */
-function sceltaForma(e, campo, limite) {
-  const ora = Math.max(-limite, Math.min(limite, Math.round(e.forma[campo]))) || 0, valore = h('span', {'aria-hidden': 'true'});
+/** Un cursore per `angolo`, `curva` o `dimensione`: muovendolo si vede subito la scritta, lasciandolo la modifica entra nella mappa. */
+function sceltaForma(e, campo, massimo, minimo = -massimo) {
+  const ora = Math.max(minimo, Math.min(massimo, Math.round(e.forma[campo]))) || 0, dritta = campo === 'dimensione' || e.forma.dritta, base = campo === 'dimensione' ? 100 : 0, valore = h('span', {'aria-hidden': 'true'});
   const mostra = v => { valore.textContent = T.forme.misura[campo](v); barra.setAttribute('aria-valuetext', valore.textContent); };
-  const barra = h('input', {id: campo, type: 'range', min: -limite, max: limite, oninput: () => { mostra(barra.value); provaForma({[campo]: +barra.value}); },
-    onchange: () => { fissaSpostamento(); const v = +barra.value; modifica({[campo]: v || !e.forma.dritta ? v : null}); }});
+  const barra = h('input', {id: campo, type: 'range', min: minimo, max: massimo, oninput: () => { mostra(barra.value); provaForma({[campo]: +barra.value}); },
+    onchange: () => { fissaSpostamento(); const v = +barra.value; modifica({[campo]: v === base && dritta ? null : v}); }});
   barra.value = ora;
   mostra(ora);
   return h('label', {}, h('span', {class: 'riga'}, T.forme[campo], valore), barra);
@@ -2069,12 +2087,12 @@ function mostraPannello() {
       return h('label', {class: 'spunta'}, r, t);
     })),
     e.punto && sceltaImportanza(e),
-    e.forma && [sceltaForma(e, 'angolo', ANGOLO_MASSIMO), sceltaForma(e, 'curva', CURVA_MASSIMA)],
+    e.forma && [sceltaForma(e, 'angolo', ANGOLO_MASSIMO), sceltaForma(e, 'curva', CURVA_MASSIMA), sceltaForma(e, 'dimensione', DIMENSIONE_MASSIMA, DIMENSIONE_MINIMA)],
     visibile && h('p', {class: 'mut'}, T.spostaAiuto),
     h('div', {class: 'fila'}, sue.nome !== undefined && !e.aggiunta && bottone(T.ripristinaNome, () => { fissaSpostamento(); modifica({nome: null}); }),
       e.aggiunta ? sue.scritta && bottone(T.citta.nomeVicino, () => { annullaSpostamento(); modifica({scritta: null}); })
         : (sue.punto || sue.scritta) && bottone(T.ripristinaPosto, () => { annullaSpostamento(); modifica({punto: null, scritta: null}); }),
-      (sue.angolo !== undefined || sue.curva !== undefined) && bottone(T.forme.originale, () => { fissaSpostamento(); modifica({angolo: null, curva: null}); }),
+      ['angolo', 'curva', 'dimensione'].some(k => sue[k] !== undefined) && bottone(T.forme.originale, () => { fissaSpostamento(); modifica({angolo: null, curva: null, dimensione: null}); }),
       e.nome.trim() && bottone(T.elimina.nome, () => eliminaNomi([e])),
       e.punto && bottone(T.citta.togli, togliCitta)),
   ].flat().filter(Boolean);
@@ -2115,6 +2133,15 @@ function provaForma(cambi) {
   const e = elemento(), testo = e && segni(e.chiave).find(x => x.localName === 'text');
   if (!strato || !testo || !e.forma) return;
   const nodo = (nome, attributi) => { const x = document.createElementNS(SVG, nome); for (const [k, v] of Object.entries(attributi)) x.setAttribute(k, v); return x; };
+  if (cambi.dimensione) {
+    const {centro: [x, y], forma: {dimensione, crescita}} = e, f = cambi.dimensione / dimensione, d = (cambi.dimensione - dimensione) / 100, copia = testo.cloneNode(true);
+    copia.removeAttribute('data-k');
+    copia.classList.remove('via');
+    const g = nodo('g', {transform: `translate(${x + crescita[0] * d} ${y + crescita[1] * d}) scale(${f}) translate(${-x} ${-y})`});
+    g.append(copia);
+    strato.replaceChildren(g);
+    return segni(e.chiave).forEach(x => x.classList.toggle('via', x === testo));
+  }
   const g = nodo('g', {}), copia = testo.cloneNode(false), linea = nodo('textPath', {href: '#via-prova', startOffset: '50%', 'text-anchor': 'middle'});
   for (const k of ['data-k', 'x', 'y', 'text-anchor']) copia.removeAttribute(k);
   copia.classList.remove('via');

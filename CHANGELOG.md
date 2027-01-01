@@ -1,5 +1,11 @@
 # Modifiche
 
+## 1.2.0 – 2027-01-01
+
+- Ogni nome, tranne il titolo, si può rimpicciolire fino alla metà o ingrandire fino al doppio con il cursore «Dimensione». Il segno di una città non cambia: dipende dall'importanza. Gli altri nomi restano dove sono, quindi uno ingrandito può coprirli.
+- «Forma originale» riporta anche la dimensione a quella del programma.
+- Nel formato, le modifiche hanno il campo facoltativo `dimensione`; `versioneFormato` resta 2. Geografia e disegni delle mappe esistenti non cambiano.
+
 ## 1.1.0 – 2027-01-01
 
 - Ogni nome, tranne il titolo, si può inclinare e curvare con i cursori «Inclinazione» e «Curvatura». Il risultato si vede mentre li si muove; «Forma originale» torna al disegno del programma.

@@ -2,7 +2,7 @@
 import {VERSIONE, T} from './testi.js';
 import {Terreno} from './terreno.js';
 import {Disegno} from './disegno.js';
-import {nuovaMappa, conScelte, conModifica, conCitta, senzaCitta, senzaNomi, cambiaGeografia, leggiMappa, scriviMappa, nomeFile, semeACaso, Storia, SEME_MASSIMO, NOME_MASSIMO, ANGOLO_MASSIMO, CURVA_MASSIMA} from './dati.js';
+import {nuovaMappa, conScelte, conModifica, conCitta, senzaCitta, senzaNomi, cambiaGeografia, leggiMappa, scriviMappa, nomeFile, semeACaso, Storia, SEME_MASSIMO, NOME_MASSIMO, ANGOLO_MASSIMO, CURVA_MASSIMA, DIMENSIONE_MINIMA, DIMENSIONE_MASSIMA} from './dati.js';
 import {adatta, limita, ingrandisci, sposta} from './vista.js';
 
 /** Crea un elemento; i figli di testo restano testo. */
@@ -295,12 +295,12 @@ function sceltaImportanza(e) {
   return h('label', {}, T.citta.importanza, s);
 }
 
-/** Un cursore per `angolo` o `curva`: muovendolo si vede subito la scritta, lasciandolo la modifica entra nella mappa. */
-function sceltaForma(e, campo, limite) {
-  const ora = Math.max(-limite, Math.min(limite, Math.round(e.forma[campo]))) || 0, valore = h('span', {'aria-hidden': 'true'});
+/** Un cursore per `angolo`, `curva` o `dimensione`: muovendolo si vede subito la scritta, lasciandolo la modifica entra nella mappa. */
+function sceltaForma(e, campo, massimo, minimo = -massimo) {
+  const ora = Math.max(minimo, Math.min(massimo, Math.round(e.forma[campo]))) || 0, dritta = campo === 'dimensione' || e.forma.dritta, base = campo === 'dimensione' ? 100 : 0, valore = h('span', {'aria-hidden': 'true'});
   const mostra = v => { valore.textContent = T.forme.misura[campo](v); barra.setAttribute('aria-valuetext', valore.textContent); };
-  const barra = h('input', {id: campo, type: 'range', min: -limite, max: limite, oninput: () => { mostra(barra.value); provaForma({[campo]: +barra.value}); },
-    onchange: () => { fissaSpostamento(); const v = +barra.value; modifica({[campo]: v || !e.forma.dritta ? v : null}); }});
+  const barra = h('input', {id: campo, type: 'range', min: minimo, max: massimo, oninput: () => { mostra(barra.value); provaForma({[campo]: +barra.value}); },
+    onchange: () => { fissaSpostamento(); const v = +barra.value; modifica({[campo]: v === base && dritta ? null : v}); }});
   barra.value = ora;
   mostra(ora);
   return h('label', {}, h('span', {class: 'riga'}, T.forme[campo], valore), barra);
@@ -351,12 +351,12 @@ function mostraPannello() {
       return h('label', {class: 'spunta'}, r, t);
     })),
     e.punto && sceltaImportanza(e),
-    e.forma && [sceltaForma(e, 'angolo', ANGOLO_MASSIMO), sceltaForma(e, 'curva', CURVA_MASSIMA)],
+    e.forma && [sceltaForma(e, 'angolo', ANGOLO_MASSIMO), sceltaForma(e, 'curva', CURVA_MASSIMA), sceltaForma(e, 'dimensione', DIMENSIONE_MASSIMA, DIMENSIONE_MINIMA)],
     visibile && h('p', {class: 'mut'}, T.spostaAiuto),
     h('div', {class: 'fila'}, sue.nome !== undefined && !e.aggiunta && bottone(T.ripristinaNome, () => { fissaSpostamento(); modifica({nome: null}); }),
       e.aggiunta ? sue.scritta && bottone(T.citta.nomeVicino, () => { annullaSpostamento(); modifica({scritta: null}); })
         : (sue.punto || sue.scritta) && bottone(T.ripristinaPosto, () => { annullaSpostamento(); modifica({punto: null, scritta: null}); }),
-      (sue.angolo !== undefined || sue.curva !== undefined) && bottone(T.forme.originale, () => { fissaSpostamento(); modifica({angolo: null, curva: null}); }),
+      ['angolo', 'curva', 'dimensione'].some(k => sue[k] !== undefined) && bottone(T.forme.originale, () => { fissaSpostamento(); modifica({angolo: null, curva: null, dimensione: null}); }),
       e.nome.trim() && bottone(T.elimina.nome, () => eliminaNomi([e])),
       e.punto && bottone(T.citta.togli, togliCitta)),
   ].flat().filter(Boolean);
@@ -397,6 +397,15 @@ function provaForma(cambi) {
   const e = elemento(), testo = e && segni(e.chiave).find(x => x.localName === 'text');
   if (!strato || !testo || !e.forma) return;
   const nodo = (nome, attributi) => { const x = document.createElementNS(SVG, nome); for (const [k, v] of Object.entries(attributi)) x.setAttribute(k, v); return x; };
+  if (cambi.dimensione) {
+    const {centro: [x, y], forma: {dimensione, crescita}} = e, f = cambi.dimensione / dimensione, d = (cambi.dimensione - dimensione) / 100, copia = testo.cloneNode(true);
+    copia.removeAttribute('data-k');
+    copia.classList.remove('via');
+    const g = nodo('g', {transform: `translate(${x + crescita[0] * d} ${y + crescita[1] * d}) scale(${f}) translate(${-x} ${-y})`});
+    g.append(copia);
+    strato.replaceChildren(g);
+    return segni(e.chiave).forEach(x => x.classList.toggle('via', x === testo));
+  }
   const g = nodo('g', {}), copia = testo.cloneNode(false), linea = nodo('textPath', {href: '#via-prova', startOffset: '50%', 'text-anchor': 'middle'});
   for (const k of ['data-k', 'x', 'y', 'text-anchor']) copia.removeAttribute(k);
   copia.classList.remove('via');

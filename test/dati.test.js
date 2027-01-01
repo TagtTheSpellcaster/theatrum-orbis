@@ -101,3 +101,8 @@ test('forma dei nomi: fuori dai limiti si scarta', () => {
   const {mappa, corretti} = leggiMappa(JSON.stringify(nuovaMappa({modifiche: {'mari/A': {angolo: 90, curva: -50}, 'mari/B': {angolo: 91, curva: 12.5}, 'mari/C': {curva: '3'}}})));
   assert.deepEqual([mappa.modifiche, corretti], [{'mari/A': {angolo: 90, curva: -50}, 'mari/B': {curva: 12.5}}, ['modifiche']]);
 });
+
+test('dimensione dei nomi: fuori dai limiti si scarta', () => {
+  const {mappa} = leggiMappa(JSON.stringify(nuovaMappa({modifiche: {'mari/A': {dimensione: 50}, 'mari/B': {dimensione: 49, angolo: 1}, 'mari/C': {dimensione: 201, angolo: 1}, 'mari/D': {dimensione: '100', angolo: 1}}})));
+  assert.deepEqual(mappa.modifiche, {'mari/A': {dimensione: 50}, 'mari/B': {angolo: 1}, 'mari/C': {angolo: 1}, 'mari/D': {angolo: 1}});
+});

@@ -10,7 +10,7 @@ Apri `docs/index.html` nel browser. Non servono account né connessione.
 - **Mappa:** scegli forma, stile, monti, boschi e acqua. «Nuova mappa» cambia il seme; lo stesso seme, con le stesse scelte, ricrea la stessa mappa, in ogni browser.
 - **Zoom:** rotella o due dita per ingrandire, trascinamento per spostarsi. Da tastiera, sulla mappa: `+`, `-`, frecce, `0` per vederla intera.
 - **Nomi e posti:** scegli un elemento con un clic o dall'elenco «Elemento», poi trascinalo. Con un doppio clic ne scrivi il nome direttamente sulla mappa: `Invio` conferma, `Esc` rinuncia. Da tastiera: `Maiusc` e frecce per spostare, `Invio` per il nome, `Esc` per lasciare la scelta. Le strade seguono le città.
-- **Forma dei nomi:** «Inclinazione» e «Curvatura» cambiano la forma del nome scelto, tranne il titolo; «Forma originale» la ripristina.
+- **Forma dei nomi:** «Inclinazione», «Curvatura» e «Dimensione» cambiano la forma del nome scelto, tranne il titolo; «Forma originale» la ripristina.
 - **Città:** «Aggiungi una città» la mette dove fai clic e ne apre il nome. Di ogni città si può cambiare l'importanza; «Elimina la città» la toglie, e dall'elenco delle città eliminate si può rimettere.
 - **Eliminare:** un clic e `Canc`, oppure clic destro. Per le città, sul nome si elimina il nome, sul simbolo la città. I nomi senza posto si eliminano dal loro elenco; quelli eliminati si possono rimettere.
 - **Annulla e ripeti:** `Ctrl+Z` e `Ctrl+Maiusc+Z`, fino alla chiusura della pagina.

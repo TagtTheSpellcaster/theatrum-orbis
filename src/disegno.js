@@ -189,6 +189,17 @@ export const Disegno = (() => {
     return !s.g && !nuova.angolo && !nuova.curva ? s : {...s, righe: null, dritta: !s.g, g: arco(...capi(centroScritta(s), nuova))};
   }
 
+  /** Porta una scritta a `dimensione` centesimi della misura del disegno. Il centro resta fermo; il nome accanto a una città cresce
+      dalla parte opposta al segno. `crescita` è di quanto si sposta il centro a ogni raddoppio. */
+  function ingrandisci(s, dimensione = 100) {
+    const f = dimensione / 100, crescita = s.tipo === 'citta' && !s.g ? [({inizio: .5, fine: -.5}[s.allinea] ?? 0) * s.w, (s.sale ?? 0) * s.corpo * .75] : [0, 0];
+    if (f === 1) return {...s, dimensione, crescita};
+    const c = centroScritta(s), w = s.w * f, nuova = {...s, dimensione, crescita, corpo: Math.round(s.corpo * f * 100) / 100, spazio: s.spazio * f};
+    if (s.g) nuova.g = s.g.map(p => [c[0] + (p[0] - c[0]) * f, c[1] + (p[1] - c[1]) * f]);
+    else Object.assign(nuova, {w, x: s.righe ? s.x : c[0] - w / 2});
+    return porta(nuova, [c[0] + crescita[0] * (f - 1), c[1] + crescita[1] * (f - 1)]);
+  }
+
   /** Cerca il posto migliore attorno a una città; null se non c'è. */
   function scriviCitta(c, posti, antica, mondo) {
     const corpo = corpoCitta(c, mondo), w = larghezza(c.nome, corpo), h = corpo * .75, d = antica && c.rango < 2 ? 11 : 7, su = antica && c.rango < 2 ? 20 : 8;
@@ -196,7 +207,8 @@ export const Disegno = (() => {
       .map(([x, y], i) => ({x, y, i, k: posti.costo(posti.riquadro(x, y - h, w, h + 2)) + i * .06})).sort((a, b) => a.k - b.k)[0];
     if (p.k === Infinity) return null;
     posti.occupa(posti.riquadro(p.x, p.y - h, w, h + 2));
-    return {chiave: c.chiave, tipo: c.tipo, rango: c.rango, testo: c.nome, x: p.x, y: p.y, w, corpo, spazio: 0, allinea: p.i === 2 || p.i === 3 ? 'centro' : p.i === 1 || p.i > 5 ? 'fine' : 'inizio'};
+    return {chiave: c.chiave, tipo: c.tipo, rango: c.rango, testo: c.nome, x: p.x, y: p.y, w, corpo, spazio: 0, allinea: p.i === 2 || p.i === 3 ? 'centro' : p.i === 1 || p.i > 5 ? 'fine' : 'inizio',
+      sale: [.5, .5, 0, 1, 0, 1, 0, 1][p.i]}; // quanta parte dell'altezza sta sotto il punto da cui il nome cresce
   }
 
   /** Scritta senza un posto trovato dal programma: la colloca l'autore, e parte da un punto vicino all'elemento. */
@@ -377,8 +389,8 @@ export const Disegno = (() => {
       if (!di && !dove) continue;
       let s = di && di.rango === e.rango ? di : scrittaLibera(e, t, antica);
       if (testo !== s.testo) s = rinomina(s, testo);
-      s = piega(s, e.modifica);
-      if (dove) s = porta(s, e.tipo === 'citta' ? [e.x + dove[0], e.y + dove[1]] : dove);
+      s = piega(ingrandisci(s, e.modifica?.dimensione), e.modifica);
+      if (dove) s = {...porta(s, e.tipo === 'citta' ? [e.x + dove[0], e.y + dove[1]] : dove), crescita: [0, 0]};
       scritte.push(s);
       posti.occupa(areaScritta(s, posti));
     }
@@ -386,7 +398,10 @@ export const Disegno = (() => {
     for (const c of cerca) {
       // una città spostata a mano tiene il suo nome anche dove non c'è spazio
       const s = scriviCitta(c, posti, antica, t.mondo) ?? (c.spostata ? scrittaLibera(c, t, antica) : null);
-      if (s) scritte.push(piega(s.x || s.y ? s : porta(s, [c.x + 11 + s.w / 2, c.y + 4]), c.modifica));
+      if (!s) continue;
+      const messa = piega(ingrandisci(s.x || s.y ? s : {...porta(s, [c.x + 11 + s.w / 2, c.y + 4]), allinea: 'inizio', sale: .5}, c.modifica?.dimensione), c.modifica);
+      scritte.push(messa);
+      if (messa.dimensione !== 100) posti.occupa(areaScritta(messa, posti));
     }
     return scritte;
   }
@@ -520,7 +535,7 @@ export const Disegno = (() => {
     const poste = new Map(scritte.filter(s => s.chiave).map(s => [s.chiave, s]));
     const elementi = T.TIPI.flatMap(tipo => t[tipo]).filter(e => e.chiave).map(e => {
       const i = e.tipo === 'citta' ? e.i : -1, s = poste.get(e.chiave);
-      return {chiave: e.chiave, tipo: e.tipo, nome: e.nome, originale: e.originale, centro: s ? centroScritta(s) : null, forma: s ? {...formaDi(s), dritta: s.dritta ?? !s.g} : null, vicino: vicino(e, t), rango: e.rango, aggiunta: e.aggiunta === true,
+      return {chiave: e.chiave, tipo: e.tipo, nome: e.nome, originale: e.originale, centro: s ? centroScritta(s) : null, forma: s ? {...formaDi(s), dritta: s.dritta ?? !s.g, dimensione: s.dimensione, crescita: s.crescita} : null, vicino: vicino(e, t), rango: e.rango, aggiunta: e.aggiunta === true,
         punto: i < 0 ? null : [e.x, e.y], avviso: i < 0 ? null : !t.terra(i) ? 'mare' : t.lago[i] ? 'lago' : null};
     });
     elementi.unshift({chiave: `titolo/${t.titoloOriginale}`, tipo: 'titolo', nome: t.titolo, originale: t.titoloOriginale, centro: null, forma: null, vicino: null, punto: null, avviso: null});

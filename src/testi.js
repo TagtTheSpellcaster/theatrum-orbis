@@ -20,7 +20,7 @@ export const T = {
   nomeVuoto: 'Senza un nome, sulla mappa non compare alcuna scritta.',
   sposta: 'Che cosa spostare', parti: {punto: 'La città', scritta: 'Il suo nome'},
   spostaAiuto: 'Trascina l’elemento scelto sulla mappa, oppure usa Maiuscole e frecce.',
-  forme: {angolo: 'Inclinazione', curva: 'Curvatura', originale: 'Forma originale', misura: {angolo: v => `${v}°`, curva: v => `${v}%`}},
+  forme: {angolo: 'Inclinazione', curva: 'Curvatura', dimensione: 'Dimensione', originale: 'Forma originale', misura: {angolo: v => `${v}°`, curva: v => `${v}%`, dimensione: v => `${v}%`}},
   avvisi: {mare: 'La città è in mare. Nessuna strada la raggiunge.', lago: 'La città è in un lago. Nessuna strada la raggiunge.'},
   citta: {
     aggiungi: 'Aggiungi una città', rinuncia: 'Non aggiungere', guida: 'Fai clic dove vuoi la città. Da tastiera: Invio la mette al centro, Esc rinuncia.',

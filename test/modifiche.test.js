@@ -155,3 +155,33 @@ test('forma: un nome su due righe passa su una riga, intero', () => {
   }
   assert.ok(visto);
 });
+
+test('dimensione: cambia il nome scelto e nessun altro, attorno al suo centro', () => {
+  for (const [forma, stile] of [['costa', 'tolkien'], ['planisfero', 'antica'], ['interno', 'futura']]) {
+    const t = Terreno.crea({seme: 'orbis', forma}), d = Disegno.disegna(t, stile), prima = posti(d), corpo = (d, k) => +d.svg.split(`data-k="${k}" font-size="`)[1].split('"')[0];
+    for (const tipo of Terreno.TIPI) {
+      const e = d.elementi.find(e => e.tipo === tipo && e.centro);
+      if (!e) continue;
+      assert.equal(e.forma.dimensione, 100);
+      for (const dimensione of [50, 200]) {
+        const u = Disegno.disegna(Terreno.applica(t, {[e.chiave]: {dimensione}}), stile), n = u.elementi.find(x => x.chiave === e.chiave), f = dimensione / 100;
+        assert.ok(Math.abs(corpo(u, e.chiave) - corpo(d, e.chiave) * f) < .01, `${forma} ${tipo}`);
+        for (const i of [0, 1]) assert.ok(Math.abs(n.centro[i] - e.centro[i] - e.forma.crescita[i] * (f - 1)) < .01);
+        if (tipo !== 'citta') assert.deepEqual(e.forma.crescita, [0, 0]);
+        assert.deepEqual([...posti(u)].filter(([k, v]) => k !== e.chiave && prima.get(k) !== v), []);
+        assert.doesNotMatch(u.svg, /NaN|undefined|Infinity/);
+      }
+    }
+  }
+});
+
+test('dimensione: il nome di una città non finisce sul segno, e si combina con il resto', () => {
+  for (const c of disegna({}).elementi.filter(e => e.tipo === 'citta' && e.centro)) {
+    const d = disegna({[c.chiave]: {dimensione: 200}}), n = d.elementi.find(e => e.chiave === c.chiave), [x, y] = d.svg.match(new RegExp(`<text x="([\\d.-]+)" y="([\\d.-]+)" data-k="${c.chiave}"`)).slice(1).map(Number);
+    const larga = 2 * (n.centro[0] - x), alta = +d.svg.split(`data-k="${c.chiave}" font-size="`)[1].split('"')[0] * .75, [a, b] = c.punto;
+    assert.ok(a < x || a > x + larga || b > y || b < y - alta, c.nome);
+  }
+  const e = disegna({[citta.chiave]: {nome: 'Porto', punto: [500, 300], scritta: [10, -20], angolo: 45, dimensione: 150}}).elementi.find(e => e.chiave === citta.chiave);
+  assert.deepEqual([e.centro.map(Math.round), Math.round(e.forma.angolo), e.forma.dimensione, e.forma.crescita], [[510, 280], 45, 150, [0, 0]]);
+  assert.equal(disegna({[citta.chiave]: {dimensione: 100}}).svg, disegna({}).svg);
+});
