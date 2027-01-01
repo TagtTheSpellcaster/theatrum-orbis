@@ -1,5 +1,11 @@
 # Modifiche
 
+## 0.6.0 – 2027-01-01
+
+- Nuovo stile «Fantascientifica»: coste luminose, curve di livello e di profondità, griglia con coordinate, dati misurati sulla mappa.
+- Il planisfero in questo stile è una vista orbitale, con la stessa sagoma ovale: nomi, città e modifiche restano al loro posto cambiando stile.
+- Nel formato, `stile` ammette `futura`, che fa parte della versione 2.
+
 ## 0.5.0 – 2027-01-01
 
 - Nuovo cursore «Acqua»: sotto il 5 emergono terre, sopra il mare le sommerge. Agli estremi ogni forma resta riconoscibile.

@@ -369,6 +369,7 @@ function mostraDisegno(svg, stile) {
   e.setAttribute('width', terreno.W);
   e.setAttribute('height', terreno.H);
   strato = null;
+  riquadro.dataset.stile = stile;
   foglio.replaceChildren(document.importNode(e, true));
 }
 

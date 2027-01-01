@@ -33,7 +33,7 @@ Un file `.theatrum.json` è un oggetto JSON in UTF-8. Non contiene il disegno, m
 | `seme` | testo, al massimo 40 caratteri | Distingue maiuscole, accenti e spazi |
 | `forma` | `costa`, `orientale`, `continente`, `interno`, `arcipelago`, `planisfero` | |
 | `montagne`, `foreste`, `acqua` | interi da 0 a 10 | Con `acqua` a 5 la parte di mare la decide il seme |
-| `stile` | `tolkien`, `antica` | Cambia il disegno, non la geografia |
+| `stile` | `tolkien`, `antica`, `futura` | Cambia il disegno, non la geografia |
 | `nomi` | vero o falso | Mostra i nomi |
 | `modifiche` | oggetto, può mancare | Nomi e posti cambiati a mano |
 
@@ -86,7 +86,7 @@ Il seme da solo non basta: con un `motore` diverso la geografia può cambiare. L
 ### Versioni
 
 - **1** (app dalla 0.1 alla 0.4): senza `acqua`. Si legge come `acqua` a 5, senza segnalazione, e dà la stessa mappa di allora.
-- **2** (app dalla 0.5): aggiunge `acqua`. Un file aperto si salva sempre nella versione attuale.
+- **2** (app dalla 0.5): aggiunge `acqua` e lo stile `futura`. Un file aperto si salva sempre nella versione attuale.
 
 ## Uso da altre app
 

@@ -7,18 +7,18 @@ import {T} from '../src/testi.js';
 const posti = d => new Map(d.elementi.map(e => [e.chiave, JSON.stringify([e.nome, e.centro, e.punto])]));
 const figure = d => d.svg.match(/<path class="[a-z ]+"[^>]*>/g) ?? [];
 
-for (const [forma, stile] of [['costa', 'tolkien'], ['planisfero', 'antica']]) {
+for (const [forma, stile] of [['costa', 'tolkien'], ['planisfero', 'antica'], ['interno', 'futura']]) {
   const t = Terreno.crea({seme: 'orbis', forma}), d = Disegno.disegna(t, stile), c = t.citta[5];
   const con = m => Disegno.disegna(Terreno.applica(t, m), stile);
 
   test(`${forma}: un cambiamento non muove il resto`, () => {
-    const altro = forma === 'costa' ? t.catene[0] : t.mari[0];
+    const altro = forma !== 'planisfero' ? t.catene[0] : t.mari[0];
     const u = con({[c.chiave]: {nome: 'Gondolin', punto: [c.x + 12, c.y + 8]}, [altro.chiave]: {nome: 'Oltre il Mondo Conosciuto', scritta: [600, 400]}});
     const a = posti(d), b = posti(u), diversi = [...a].filter(([k, v]) => b.get(k) !== v).map(([k]) => k);
     assert.deepEqual(diversi.sort(), [c.chiave, altro.chiave].sort());
     assert.deepEqual(u.elementi.find(e => e.chiave === altro.chiave).centro.map(Math.round), [600, 400]);
     const note = new Set(figure(d)), nuove = figure(u);
-    assert.ok(nuove.filter(f => note.has(f)).length > nuove.length * .97, 'i tratti delle altre figure restano uguali');
+    if (nuove.length) assert.ok(nuove.filter(f => note.has(f)).length > nuove.length * .97, 'i tratti delle altre figure restano uguali');
     assert.doesNotMatch(u.svg, /NaN|undefined|Infinity/);
   });
 

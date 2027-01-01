@@ -12,7 +12,7 @@ export const T = {
   comandi: 'Comandi della mappa', forma: 'Forma', stile: 'Stile', seme: 'Seme', nuova: 'Nuova mappa',
   semeAiuto: 'Lo stesso seme, con le stesse scelte, ricrea la stessa mappa.',
   montagne: 'Monti', foreste: 'Boschi', acqua: 'Acqua', nomi: 'Mostra i nomi',
-  stili: {tolkien: 'Tolkien', antica: 'Mappa antica'},
+  stili: {tolkien: 'Tolkien', antica: 'Mappa antica', futura: 'Fantascientifica'},
   mappa: 'Mappa. Più e meno per lo zoom, frecce per spostarsi, zero per vederla intera. Maiuscole e frecce spostano l’elemento scelto, Invio ne cambia il nome, Canc toglie una città.',
   elemento: 'Elemento', nessuno: 'Nessuno', elementoAiuto: 'Scegli un nome o una città dall’elenco o con un clic sulla mappa. Con un doppio clic cambi il nome.',
   tipi: {titolo: 'Titolo', continenti: 'Continenti', stati: 'Stati', citta: 'Città', mari: 'Mari', catene: 'Monti', boschi: 'Boschi', laghi: 'Laghi', fiumi: 'Fiumi', ignote: 'Ghiacci'},

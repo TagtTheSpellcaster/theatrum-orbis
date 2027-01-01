@@ -1,6 +1,6 @@
 # Theatrum Orbis
 
-Mappe di mondi immaginari, nello stile delle carte antiche o in quello di Tolkien.
+Mappe di mondi immaginari, nello stile delle carte antiche, in quello di Tolkien o come scansioni fantascientifiche.
 Il nome viene dal *Theatrum Orbis Terrarum* di Abramo Ortelio (1570), da cui il planisfero riprende la proiezione ovale.
 
 ## Uso
@@ -21,7 +21,8 @@ Apri `docs/index.html` nel browser. Non servono account né connessione.
 - I confini degli stati non seguono le capitali spostate o tolte, e una città grande aggiunta a mano non crea uno stato.
 - Qualche nome può restare senza posto: è elencato accanto ai comandi e si mette sulla mappa a mano.
 - Nel planisfero una terra che tocca il bordo prosegue dall'altra parte, ma monti, fiumi e confini non combaciano.
-- I caratteri sono quelli del sistema: dove manca Palatino l'aspetto cambia.
+- I caratteri sono quelli del sistema: dove mancano Palatino o, per lo stile fantascientifico, Bahnschrift, l'aspetto cambia.
+- Nello stile fantascientifico le percentuali di acque, boschi e ghiacci sono misurate sulla mappa disegnata, che non conserva le aree reali.
 
 ## Sviluppo
 

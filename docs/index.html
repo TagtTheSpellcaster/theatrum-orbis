@@ -4,7 +4,7 @@
 <html lang="it">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Oj48z3aOEO/ICtvlPWT1GX46qHC4vOd90nMbHOpmQ9k='; style-src 'sha256-/EPCvWpB1hPHQAnXMY9mORw0nR4ItlMC3rh79QO1efc='; img-src data: blob:; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Pl/vTyhqOhAiDzk5hEWVyEbsPUDQ4RuvMnHiZ8VRAIU='; style-src 'sha256-nRxv1Dq3HEtzFmxaY8MSXgj1ZMIO668TBfOn4BYtoKU='; img-src data: blob:; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <title>Theatrum Orbis</title>
@@ -58,9 +58,12 @@ main{flex:1;min-height:0;display:grid;grid-template-columns:240px minmax(0,1fr);
 #guida{pointer-events:none;width:max-content;font-size:13px}
 #foglio .via{visibility:hidden}
 #scrittura{position:absolute;z-index:1;padding:2px 8px;text-align:center;background:#faf4e2;color:#221d18;border:2px solid #2b62b8;user-select:text;font-family:'Palatino Linotype','Book Antiqua',Palatino,'URW Palladio L',serif}
+#riquadro[data-stile=futura] #scrittura{background:#06121d;color:#d5f1fb;border-color:#ffb653;font-family:Bahnschrift,'DIN Alternate','Segoe UI',system-ui,sans-serif}
 #scrittura::placeholder{color:#625f58}
+#riquadro[data-stile=futura] #scrittura::placeholder{color:#8fb3c2}
 #scelta{pointer-events:none;overflow:visible;will-change:transform}
 #scelta rect{fill:#2b62b81f;stroke:#2b62b8;stroke-width:2px;vector-effect:non-scaling-stroke}
+#scelta.futura rect{fill:#ffffff1f;stroke:#fff}
 .colonna{display:flex;flex-direction:column;gap:10px}
 .colonna p,#comandi .colonna p{margin:0}
 .fila{display:flex;flex-wrap:wrap;gap:6px}
@@ -87,7 +90,7 @@ footer{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 16px;pa
 <noscript>Theatrum Orbis richiede JavaScript.</noscript>
 <script type="module">
 // Testi dell'interfaccia. Quelli scritti sulla mappa stanno nel motore.
-const VERSIONE = '0.5.0';
+const VERSIONE = '0.6.0';
 
 const T = {
   app: 'Theatrum Orbis',
@@ -100,7 +103,7 @@ const T = {
   comandi: 'Comandi della mappa', forma: 'Forma', stile: 'Stile', seme: 'Seme', nuova: 'Nuova mappa',
   semeAiuto: 'Lo stesso seme, con le stesse scelte, ricrea la stessa mappa.',
   montagne: 'Monti', foreste: 'Boschi', acqua: 'Acqua', nomi: 'Mostra i nomi',
-  stili: {tolkien: 'Tolkien', antica: 'Mappa antica'},
+  stili: {tolkien: 'Tolkien', antica: 'Mappa antica', futura: 'Fantascientifica'},
   mappa: 'Mappa. Più e meno per lo zoom, frecce per spostarsi, zero per vederla intera. Maiuscole e frecce spostano l’elemento scelto, Invio ne cambia il nome, Canc toglie una città.',
   elemento: 'Elemento', nessuno: 'Nessuno', elementoAiuto: 'Scegli un nome o una città dall’elenco o con un clic sulla mappa. Con un doppio clic cambi il nome.',
   tipi: {titolo: 'Titolo', continenti: 'Continenti', stati: 'Stati', citta: 'Città', mari: 'Mari', catene: 'Monti', boschi: 'Boschi', laghi: 'Laghi', fiumi: 'Fiumi', ignote: 'Ghiacci'},
@@ -772,6 +775,140 @@ const Terreno = (() => {
   return {crea, applica, inventaNome, AGGIUNTA, TIPI, creaCaso, contorni, Ovale, FORME, media};
 })();
 
+// Motore: lo stile fantascientifico, una scansione vista su uno schermo di bordo. Restituisce pezzi di SVG per disegno.js.
+
+const Futuro = (() => {
+  const {sin, cos, quad} = Calcolo, O = Terreno.Ovale, RAD = Math.PI / 180;
+  const STILE = {
+    nome: 'Fantascientifica', carta: '#06121d', mare: '#071a2a', inchiostro: '#d5f1fb', rosso: '#ffb653', strada: '#ffb653', luce: '#58dcf5', terra: '#0f3040', bosco: '#57d99a', gelo: '#dff6ff',
+    font: "Bahnschrift,'DIN Alternate','Avenir Next Condensed','Roboto Condensed','Segoe UI',system-ui,sans-serif",
+  };
+  const TINTE = ['#3fa7ff', '#a487ff', '#2fd6b5', '#ff8f6b', '#e5d35a'];
+  const st = STILE;
+
+  /** Linee che brillano: più tratti larghi e trasparenti sotto uno sottile. Costano meno di un filtro. */
+  const luminosa = (d, colore, spessore, alone = 1) => [[9, .07], [4.5, .14], [0, 1]].map(([l, o]) => `<path d="${d}" fill="none" stroke="${colore}" stroke-width="${spessore + l * alone}" stroke-opacity="${o}" stroke-linejoin="round"/>`).join('');
+
+  function simbolo(c, n1) {
+    const {x, y, rango} = c, rombo = r => `M${n1(x)} ${n1(y - r)}l${r} ${r}l${-r} ${r}l${-r} ${-r}z`;
+    if (rango === 2) return `<path d="M${n1(x - 2.2)} ${n1(y - 2.2)}h4.4v4.4h-4.4z" fill="${st.carta}" stroke="${st.luce}" stroke-width="1.2"/>`;
+    if (rango === 1) return `<path d="${rombo(4)}" fill="${st.rosso}" stroke="${st.carta}" stroke-width=".8"/>`;
+    return `<circle cx="${n1(x)}" cy="${n1(y)}" r="5.6" fill="${st.carta}" fill-opacity=".7" stroke="${st.rosso}" stroke-width="1.1"/><path d="M${n1(x)} ${n1(y - 7.6)}v3M${n1(x)} ${n1(y + 4.6)}v3M${n1(x - 7.6)} ${n1(y)}h3M${n1(x + 4.6)} ${n1(y)}h3" stroke="${st.rosso}" stroke-width="1.1"/><path d="${rombo(2.6)}" fill="${st.rosso}"/>`;
+  }
+
+  /** Quanta parte della mappa è terra, bosco o ghiaccio: i dati sullo schermo sono quelli veri. */
+  function misure(t) {
+    let tutto = 0, terra = 0, bosco = 0, gelo = 0;
+    for (let i = 0; i < t.N; i++) {
+      if (!t.dentro(t.px(i), t.py(i))) continue;
+      tutto++;
+      if (t.ghiacci[i] > 0) gelo++; else if (t.terra(i) && !t.lago[i]) { terra++; if (t.bosco[i]) bosco++; }
+    }
+    return {acqua: (tutto - terra - gelo) / tutto, gelo: gelo / tutto, bosco: bosco / tutto};
+  }
+  const percento = v => `${Math.round(v * 100)}%`;
+  const scritta = (x, y, corpo, testo, altro = '') => `<text x="${x}" y="${y}" font-size="${corpo}" ${altro}>${testo}</text>`;
+
+  function indicatore(x, y, valore, nome, colore, n1) {
+    const r = 33, g = Math.PI * 2 * Math.max(.001, Math.min(.999, valore)), arco = `M${x} ${y - r}A${r} ${r} 0 ${valore > .5 ? 1 : 0} 1 ${n1(x + sin(g) * r)} ${n1(y - cos(g) * r)}`;
+    let tacche = '';
+    for (let k = 0; k < 36; k++) { const a = k * Math.PI / 18, b = k % 9 ? 42 : 45; tacche += `M${n1(x + sin(a) * 39)} ${n1(y - cos(a) * 39)}L${n1(x + sin(a) * b)} ${n1(y - cos(a) * b)}`; }
+    return `<path d="${tacche}" stroke="${st.luce}" stroke-width=".8" stroke-opacity=".7"/><circle cx="${x}" cy="${y}" r="${r}" fill="${st.mare}" stroke="${st.luce}" stroke-opacity=".22" stroke-width="5"/><path d="${arco}" fill="none" stroke="${colore}" stroke-width="5"/>${scritta(x, y + 4, 17, percento(valore), 'text-anchor="middle"')}${scritta(x, y + 16, 8, nome, 'letter-spacing="1" text-anchor="middle"')}`;
+  }
+
+  /** `a` contiene gli attrezzi di disegno.js. */
+  function scena(t, a) {
+    const {n1, linea, chiusa, sagoma, corsi, confini, ovale, terra, titolo, larghezza} = a, {W, H, N, mondo, scala: sc} = t, defs = [], sotto = [], sopra = [];
+    const curva = (valore, colore, spessore, opacita, riempi = 0) => { const d = sagoma(Float32Array.from({length: N}, (_, i) => valore(i)), 0); if (d) sotto.push(`<path d="${d}" fill="${riempi ? colore : 'none'}" fill-opacity="${riempi}" stroke="${colore}" stroke-width="${spessore}" stroke-opacity="${opacita}"/>`); };
+    const dati = misure(t);
+    defs.push(`<pattern id="boschi-futura" width="5" height="8" patternUnits="userSpaceOnUse"><circle cx="1.2" cy="2" r=".95" fill="${st.bosco}"/><circle cx="3.7" cy="6" r=".95" fill="${st.bosco}"/></pattern>`,
+      `<pattern id="paludi-futura" width="10" height="7" patternUnits="userSpaceOnUse"><path d="M0 1.5h6M5 5h5" stroke="${st.luce}" stroke-width=".8"/></pattern>`);
+
+    /* ----- mare: curve di profondità ----- */
+    sotto.push(`<rect width="${W}" height="${H}" fill="${st.mare}"/>`);
+    for (const [d, o] of [[95, .2], [62, .25], [36, .32], [16, .42]]) curva(i => d * sc - t.daTerra[i], '#2b86ad', .7, o, .07);
+
+    /* ----- griglia ----- */
+    if (mondo) {
+      let fine = '', forte = '';
+      for (let lon = -165; lon <= 165; lon += 15) { const l = linea(Array.from({length: 37}, (_, i) => O.punto((i * 5 - 90) * RAD, lon * RAD))); if (lon % 45) fine += l; else forte += l; }
+      for (let lat = -75; lat <= 75; lat += 15) { const p = O.punto(lat * RAD, -Math.PI), q = O.punto(lat * RAD, Math.PI), l = `M${n1(p[0])} ${n1(p[1])}H${n1(q[0])}`; if (lat) fine += l; else forte += l; }
+      a.griglia = `<path d="${fine}" fill="none" stroke="${st.luce}" stroke-width=".5" stroke-opacity=".2"/><path d="${forte}" fill="none" stroke="${st.luce}" stroke-width=".8" stroke-opacity=".34"/>`;
+    } else {
+      let righe = '', croci = '';
+      for (let x = 100; x < W; x += 100) righe += `M${x} 0V${H}`;
+      for (let y = 105; y < H; y += 105) righe += `M0 ${y}H${W}`;
+      for (let x = 100; x < W; x += 100) for (let y = 105; y < H; y += 105) croci += `M${x - 4} ${y}h8M${x} ${y - 4}v8`;
+      a.griglia = `<path d="${righe}" stroke="${st.luce}" stroke-width=".5" stroke-opacity=".13"/><path d="${croci}" stroke="${st.luce}" stroke-width=".8" stroke-opacity=".55"/>`;
+    }
+
+    /* ----- terre, stati, quote ----- */
+    sotto.push(`<path d="${terra}" fill="${st.terra}"/><g clip-path="url(#terra-futura)">`);
+    for (const {d, tinta} of confini) sotto.push(`<path d="${d}" fill="${TINTE[tinta]}" fill-opacity=".09"/>`);
+    for (const [q, o] of [[.12, .16], [.24, .2], [.36, .24], [.48, .28]]) curva(i => t.campo[i] - q, st.luce, .5, o, .025);
+    const cresta = i => t.rilievo[i] > .02 ? t.rilievo[i] + .1 * t.rumore(t.px(i) / 16, t.py(i) / 16) : 0;
+    for (const [q, o] of [[.14, .5], [.28, .6], [.42, .7], [.56, .8], [.7, .95]]) curva(i => cresta(i) - q, '#a9eefc', .6, o, .07);
+    const selva = sagoma(Float32Array.from({length: N}, (_, i) => t.bosco[i] && !t.lago[i] ? .5 : -.5), 1), palude = sagoma(Float32Array.from({length: N}, (_, i) => t.palude[i] ? .5 : -.5), 1);
+    sotto.push(`<path d="${selva}" fill="${st.bosco}" fill-opacity=".1" stroke="${st.bosco}" stroke-opacity=".5" stroke-width=".6"/><path d="${selva}" fill="url(#boschi-futura)" fill-opacity=".75"/><path d="${palude}" fill="url(#paludi-futura)" fill-opacity=".7"/>`);
+    if (mondo) { const g = sagoma(t.ghiacci, 0); sotto.push(`<path d="${g}" fill="${st.gelo}" fill-opacity=".5" stroke="${st.gelo}" stroke-width=".8" stroke-opacity=".8"/>`); }
+    sotto.push(`<path d="${corsi(3)}" fill="#37b6e0"/>`);
+    for (const {d} of confini) sotto.push(`<path d="${d}" fill="none" stroke="${st.rosso}" stroke-width=".9" stroke-opacity=".6" stroke-dasharray="7 2.5 1.5 2.5"/>`);
+    sotto.push('</g>');
+    for (const l of t.laghi) { const d = a.lago(l); sotto.push(`<path d="${d}" fill="#0a3a55"/>${luminosa(d, st.luce, .9, .6)}`); }
+    sotto.push(luminosa(terra, st.luce, mondo ? .9 : 1.2, sc), a.griglia);
+    for (const l of t.strade) sotto.push(`<path d="${linea(l)}" fill="none" stroke="${st.strada}" stroke-width="4" stroke-opacity=".13"/><path d="${linea(l)}" fill="none" stroke="${st.strada}" stroke-width="1" stroke-opacity=".9"/>`);
+    if (mondo) {
+      // la traccia a terra di un'orbita inclinata
+      const orbita = [-.4, 1.69].map(f => linea(Array.from({length: 121}, (_, i) => { const lon = (i * 3 - 180) * RAD; return O.punto(.9 * sin(lon + f), lon); })));
+      sotto.push(`<path d="${orbita.join('')}" fill="none" stroke="${st.inchiostro}" stroke-width=".7" stroke-opacity=".45" stroke-dasharray="2 5"/>`);
+    }
+
+    /* ----- titolo e dati ----- */
+    const k = t.cartiglio, cx = k.x + k.w / 2, attributi = `text-anchor="middle" fill="${st.rosso}" data-k="${a.chiaveTitolo}"`;
+    if (mondo) {
+      const c = Terreno.creaCaso(`${t.seme}/stelle`);
+      let stelle = '';
+      for (let n = 0; n < 230; n++) { const r = quad(c()) * 1 + .35, o = c.tra(.25, .9); stelle += `<circle cx="${n1(c.tra(10, W - 10))}" cy="${n1(c.tra(10, H - 10))}" r="${n1(r)}" fill-opacity="${n1(o)}"/>`; }
+      a.cielo = `<g fill="${st.inchiostro}">${stelle}</g>${[[46, .035], [30, .05], [17, .08], [8, .14]].map(([g, o]) => `<path d="${ovale(g / 2)}" fill="none" stroke="${st.luce}" stroke-width="${g}" stroke-opacity="${o}"/>`).join('')}`;
+      const bordo = (lato, lat, d) => { const g = lat / 90; return [O.cx + lato * (O.B + (O.B + d) * Math.sqrt(1 - g * g)), O.cy - (O.B + d) * g]; };
+      let tacche = '', gradi = '';
+      for (const lato of [-1, 1]) for (let lat = -85; lat <= 85; lat += 5) {
+        const p = bordo(lato, lat, 5), q = bordo(lato, lat, !lat || lat % 30 ? 9 : 14);
+        tacche += `M${n1(p[0])} ${n1(p[1])}L${n1(q[0])} ${n1(q[1])}`;
+        if (lat % 30 === 0) { const s = bordo(lato, lat, lat ? 19 : 12); gradi += scritta(n1(s[0]), n1(s[1] + 3), 9, `${Math.abs(lat)}°${lat ? lat > 0 ? ' N' : ' S' : ''}`, `text-anchor="${lato < 0 ? 'end' : 'start'}"`); }
+      }
+      const corpo = Math.min(38, 38 * 400 / larghezza(titolo, 38, 10));
+      sopra.push(`${luminosa(ovale(0), st.luce, 1.6)}<path d="${ovale(5)}" fill="none" stroke="${st.luce}" stroke-width=".6" stroke-opacity=".6"/><path d="${tacche}" stroke="${st.luce}" stroke-width=".8"/>${gradi}`,
+        scritta(cx, 56, 11, `RILEVAMENTO ORBITALE · ${t.stati.length} STATI · ${t.citta.length} CITTÀ`, 'letter-spacing="2.5" text-anchor="middle"'), scritta(cx, 100, n1(corpo), a.titoloSicuro, `letter-spacing="10" ${attributi}`),
+        `<path d="M${cx - 210} 118H${cx - 30}l8 6h44l8-6H${cx + 210}" fill="none" stroke="${st.luce}" stroke-width="1"/>`,
+        indicatore(94, 92, dati.acqua, 'ACQUE', '#37b6e0', n1), indicatore(W - 94, 92, dati.bosco, 'BOSCHI', st.bosco, n1), indicatore(W - 94, 756, dati.gelo, 'GHIACCI', st.gelo, n1));
+    } else {
+      const x = k.x + 8, y = k.y + 8, w = k.w - 16, h = k.h - 16, l = 160;
+      const corpo = Math.min(32, 31 * 215 / larghezza(titolo, 31, 5));
+      sopra.push(`<path d="M${x + 12} ${y}H${x + w}V${y + h - 12}l-12 12H${x}V${y + 12}Z" fill="${st.carta}" fill-opacity=".92" stroke="${st.luce}" stroke-width="1"/><path d="M${x + 12} ${y}h60M${x + w - 12} ${y + h}h-60" stroke="${st.luce}" stroke-width="3"/>`,
+        scritta(cx, y + 20, 9, `ACQUE ${percento(dati.acqua)} · BOSCHI ${percento(dati.bosco)} · ${t.citta.length} CITTÀ`, 'letter-spacing="1" text-anchor="middle"'), scritta(cx, y + 55, n1(corpo), a.titoloSicuro, `letter-spacing="5" ${attributi}`),
+        `<path d="M${cx - l / 2} ${y + 68}v6h${l}v-6M${cx} ${y + 70}v4M${cx - l / 4} ${y + 72}v2M${cx + l / 4} ${y + 72}v2" fill="none" stroke="${st.luce}" stroke-width="1"/>`,
+        [0, 1, 2].map(j => scritta(cx - l / 2 + j * l / 2, y + 86, 9, `${j * 250}${j === 2 ? ' km' : ''}`, 'text-anchor="middle"')).join(''));
+    }
+
+    /* ----- bussola e cornice ----- */
+    const {x, y, r} = t.rosa;
+    let gradi = '';
+    for (let n = 0; n < 24; n++) { const g = n * Math.PI / 12, p = n % 6 ? .84 : .74; gradi += `M${n1(x + sin(g) * r * .94)} ${n1(y - cos(g) * r * .94)}L${n1(x + sin(g) * r * p)} ${n1(y - cos(g) * r * p)}`; }
+    sopra.push(`<circle cx="${n1(x)}" cy="${n1(y)}" r="${n1(r * .94)}" fill="${st.carta}" fill-opacity=".45" stroke="${st.luce}" stroke-width="1"/><path d="${gradi}" stroke="${st.luce}" stroke-width=".9"/><path d="M${n1(x)} ${n1(y - r * .66)}L${n1(x + r * .2)} ${n1(y + r * .3)}L${n1(x)} ${n1(y + r * .12)}L${n1(x - r * .2)} ${n1(y + r * .3)}Z" fill="${st.rosso}"/>${scritta(n1(x), n1(y - r - 3), n1(r * .24 + 5), 'N', 'text-anchor="middle"')}`);
+    let coordinate = '';
+    if (!mondo) {
+      for (let n = 0; n < 12; n++) for (const v of [9.5, H - 3.5]) coordinate += scritta(n * 100 + 50, v, 8, String.fromCharCode(65 + n), 'text-anchor="middle"');
+      for (let n = 0; n < 8; n++) for (const v of [6.5, W - 6.5]) coordinate += scritta(v, n1(n * 105 + 55), 8, n + 1, 'text-anchor="middle"');
+    }
+    const angolo = (u, v, a, b) => `M${u} ${v + 46 * b}V${v}H${u + 46 * a}`;
+    const cornice = `<path d="M0 0H${W}V${H}H0ZM12 12V${H - 12}H${W - 12}V12Z" fill="${st.carta}"/><path d="M12 12H${W - 12}V${H - 12}H12Z" fill="none" stroke="${st.luce}" stroke-width=".8" stroke-opacity=".6"/><path d="${angolo(12, 12, 1, 1)}${angolo(W - 12, 12, -1, 1)}${angolo(12, H - 12, 1, -1)}${angolo(W - 12, H - 12, -1, -1)}" fill="none" stroke="${st.luce}" stroke-width="3"/>${coordinate}`;
+    return {defs, sotto, sopra, cornice, cielo: a.cielo ?? ''};
+  }
+
+  return {STILE, scena, simbolo};
+})();
+
 // Motore: disegna in SVG la geografia di terreno.js. Restituisce testo: non usa la pagina.
 
 const Disegno = (() => {
@@ -785,6 +922,7 @@ const Disegno = (() => {
       nome: 'Mappa antica', carta: '#e9d6a6', mare: '#d8cda6', monte: '#dcc08a', inchiostro: '#4a3018', rosso: '#8c2f1c', strada: '#8a5a32',
       font: "'Palatino Linotype','Book Antiqua',Palatino,'URW Palladio L',serif", ruvido: 1.1, macchia: .34,
     },
+    futura: Futuro.STILE,
   };
   const TINTE = ['#c8553d', '#6f8f4e', '#d9a129', '#5b7f93', '#9a5f86'];
   const n1 = x => (Math.round(x * 10) / 10).toString();
@@ -1176,8 +1314,59 @@ const Disegno = (() => {
       + tondo(W0 - 94, 756, sfera);
   }
 
-  /* ---------- mappa ---------- */
+  /* ---------- figure comuni agli stili ---------- */
 
+  /** Il contorno di ciò che nel campo è positivo; `volte` ammorbidisce le maschere a gradino. */
+  function sagoma(t, campo, volte) {
+    let c = campo;
+    for (let k = 0; k < volte; k++) c = c.map((v, i) => i < t.NX || i >= t.N - t.NX ? v : (v * 2 + c[i - 1] + c[i + 1] + c[i - t.NX] + c[i + t.NX]) / 6);
+    return t.contorni(c).map(l => chiusa(ammorbidisci(l))).join('');
+  }
+
+  /** I confini degli stati. Con più di cinque stati due vicini non devono avere la stessa tinta. */
+  function sagomeStati(t) {
+    const {N, mondo} = t, tinte = t.stati.map((_, n) => n % 5);
+    if (mondo) {
+      const vicini = t.stati.map(() => new Set());
+      for (let i = 0; i < N; i++) for (const d of [1, 2, 3, t.NX, 2 * t.NX, 3 * t.NX]) { const a = t.stato[i], b = t.stato[i + d]; if (a >= 0 && b >= 0 && a !== b && t.terra(i) && t.terra(i + d)) { vicini[a].add(b); vicini[b].add(a); } }
+      const usi = [0, 0, 0, 0, 0];
+      tinte.forEach((_, n) => {
+        const scontri = k => [...vicini[n]].filter(v => v < n && tinte[v] === k).length;
+        tinte[n] = [0, 1, 2, 3, 4].sort((a, b) => scontri(a) - scontri(b) || usi[a] - usi[b])[0];
+        usi[tinte[n]]++;
+      });
+    }
+    return t.stati.map((_, n) => ({d: sagoma(t, Float32Array.from({length: N}, (_, i) => t.stato[i] === n ? .5 : -.5), 2), tinta: tinte[n]}));
+  }
+
+  /** I fiumi, più larghi verso la foce. */
+  function corsi(t, massimo) {
+    let corsi = '';
+    const {mondo} = t;
+    for (const f of t.fiumi) {
+      const l = f.punti, grosso = p => Math.min(massimo, .55 + Math.sqrt(p[2]) * .034), sinistra = [], des = [];
+      l.forEach((p, i) => {
+        const a = l[Math.max(0, i - 1)], b = l[Math.min(l.length - 1, i + 1)], m = hypot(b[0] - a[0], b[1] - a[1]) || 1, g = grosso(p) * (mondo ? .7 : 1) / 2 * Math.min(1, .35 + (l.length - 1 - i) / 12);
+        sinistra.push([p[0] + (b[1] - a[1]) / m * g, p[1] - (b[0] - a[0]) / m * g]); des.push([p[0] - (b[1] - a[1]) / m * g, p[1] + (b[0] - a[0]) / m * g]);
+      });
+      corsi += chiusa([...sinistra, ...des.reverse()]);
+    }
+    return corsi;
+  }
+
+  function disegnaFuturo(t, st, terra, testi, defs) {
+    const {W, H, mondo} = t, stile = 'futura', titolo = t.titolo.toUpperCase();
+    const s = Futuro.scena(t, {n1, linea, chiusa, larghezza, ovale, terra, titolo, titoloSicuro: esc(titolo), chiaveTitolo: esc(`titolo/${t.titoloOriginale}`),
+      sagoma: (campo, volte) => sagoma(t, campo, volte), corsi: massimo => corsi(t, massimo), confini: sagomeStati(t), lago: l => chiusa(ammorbidisci(l.punti))});
+    const citta = t.citta.map(c => `<g data-k="${esc(c.chiave)}" data-punto="">${mondo ? `<g transform="translate(${n1(c.x)} ${n1(c.y)}) scale(.75) translate(${n1(-c.x)} ${n1(-c.y)})">${Futuro.simbolo(c, n1)}</g>` : Futuro.simbolo(c, n1)}</g>`).join('');
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Mappa di ${esc(t.titolo)}, stile ${st.nome}" class="${stile}">
+<style>.${stile} text{font-family:${st.font};fill:${st.inchiostro};paint-order:stroke;stroke-linejoin:round;font-style:normal}.${stile} text[fill="${st.rosso}"]{fill:${st.rosso}}.${stile} text[font-style]{fill:#8fdcf0}</style>
+<defs><clipPath id="terra-${stile}"><path d="${terra}"/></clipPath><clipPath id="foglio-${stile}"><rect width="${W}" height="${H}"/></clipPath>${defs.join('')}${s.defs.join('')}</defs>
+<g clip-path="url(#foglio-${stile})"><rect width="${W}" height="${H}" fill="${st.carta}"/>${s.cielo}<g${mondo ? ` clip-path="url(#ovale-${stile})"` : ''}>${s.sotto.join('\n')}</g>
+<g>${citta}</g>${s.sopra.join('\n')}<g>${testi.join('\n')}</g>${s.cornice}</g></svg>`;
+  }
+
+  /* ---------- mappa ---------- */
 
   /** Disegna `t`, che può venire da Terreno.applica. `elementi` descrive ciò che ha un nome e dove si trova. */
   function disegna(t, stile, opzioni = {}) {
@@ -1207,6 +1396,9 @@ const Disegno = (() => {
     });
     elementi.unshift({chiave: `titolo/${t.titoloOriginale}`, tipo: 'titolo', nome: t.titolo, originale: t.titoloOriginale, centro: null, vicino: null, punto: null, avviso: null});
 
+    const esito = {elementi, senzaPosto: nomi ? elementi.filter(e => e.vicino && e.nome.trim() && !e.centro).map(e => e.nome) : [], scritte: scritte.length};
+    if (stile === 'futura') return {svg: disegnaFuturo(t, st, terra, testi, defs), ...esito, monti: 0, figure: 0};
+
     /* ----- mare e coste ----- */
     if (antica) {
       const {x, y} = t.rosa;
@@ -1226,24 +1418,10 @@ const Disegno = (() => {
     sotto.push(`<path d="${terra}" fill="${st.carta}" stroke="${st.inchiostro}" stroke-width="${(antica ? 1.5 : 1.7) * (mondo ? .8 : 1)}" stroke-linejoin="round"/>`);
 
     /* ----- confini ----- */
-    // con più di cinque stati due vicini non devono avere la stessa tinta
-    const tinte = t.stati.map((_, n) => n % 5);
-    if (mondo) {
-      const vicini = t.stati.map(() => new Set());
-      for (let i = 0; i < N; i++) for (const d of [1, 2, 3, t.NX, 2 * t.NX, 3 * t.NX]) { const a = t.stato[i], b = t.stato[i + d]; if (a >= 0 && b >= 0 && a !== b && t.terra(i) && t.terra(i + d)) { vicini[a].add(b); vicini[b].add(a); } }
-      const usi = [0, 0, 0, 0, 0];
-      tinte.forEach((_, n) => {
-        const scontri = k => [...vicini[n]].filter(v => v < n && tinte[v] === k).length;
-        tinte[n] = [0, 1, 2, 3, 4].sort((a, b) => scontri(a) - scontri(b) || usi[a] - usi[b])[0];
-        usi[tinte[n]]++;
-      });
-    }
-    if (antica) t.stati.forEach((s, n) => {
-      let c = Float32Array.from({length: N}, (_, i) => t.stato[i] === n ? .5 : -.5);
-      for (let k = 0; k < 2; k++) c = c.map((v, i) => i < t.NX || i >= N - t.NX ? v : (v * 2 + c[i - 1] + c[i + 1] + c[i - t.NX] + c[i + t.NX]) / 6);
-      const d = t.contorni(c).map(l => chiusa(ammorbidisci(l))).join(''), id = `stato-${n}`;
+    if (antica) sagomeStati(t).forEach((s, n) => {
+      const {d} = s, id = `stato-${n}`;
       defs.push(`<clipPath id="${id}"><path d="${d}"/></clipPath>`);
-      const tinta = TINTE[tinte[n]];
+      const tinta = TINTE[s.tinta];
       sotto.push(`<g clip-path="url(#terra-${stile})"><g clip-path="url(#${id})"><path d="${d}" fill="${tinta}" fill-opacity=".1" stroke="${tinta}" stroke-width="${22 * sc}" stroke-opacity=".16"/><path d="${d}" fill="none" stroke="${tinta}" stroke-width="${9 * sc}" stroke-opacity=".3"/><path d="${terra}" fill="none" stroke="${tinta}" stroke-width="${10 * sc}" stroke-opacity=".28"/></g><path d="${d}" fill="none" stroke="${st.inchiostro}" stroke-width="1" stroke-dasharray="1.5 3.5" stroke-linecap="round"/></g>`);
     });
 
@@ -1253,16 +1431,7 @@ const Disegno = (() => {
     }
 
     /* ----- acque ----- */
-    let corsi = '';
-    for (const f of t.fiumi) {
-      const l = f.punti, grosso = p => Math.min(antica ? 4 : 3.4, .55 + Math.sqrt(p[2]) * .034), sinistra = [], des = [];
-      l.forEach((p, i) => {
-        const a = l[Math.max(0, i - 1)], b = l[Math.min(l.length - 1, i + 1)], m = hypot(b[0] - a[0], b[1] - a[1]) || 1, g = grosso(p) * (mondo ? .7 : 1) / 2 * Math.min(1, .35 + (l.length - 1 - i) / 12);
-        sinistra.push([p[0] + (b[1] - a[1]) / m * g, p[1] - (b[0] - a[0]) / m * g]); des.push([p[0] - (b[1] - a[1]) / m * g, p[1] + (b[0] - a[0]) / m * g]);
-      });
-      corsi += chiusa([...sinistra, ...des.reverse()]);
-    }
-    sotto.push(`<g clip-path="url(#terra-${stile})"><path d="${corsi}" fill="${antica ? '#56737a' : st.inchiostro}"/></g>`);
+    sotto.push(`<g clip-path="url(#terra-${stile})"><path d="${corsi(t, antica ? 4 : 3.4)}" fill="${antica ? '#56737a' : st.inchiostro}"/></g>`);
     for (const l of t.laghi) {
       const d = chiusa(ammorbidisci(l.punti)), id = `lago-${n1(l.x)}-${n1(l.y)}-${stile}`;
       let righe = '';
@@ -1347,7 +1516,7 @@ const Disegno = (() => {
 <g clip-path="url(#foglio-${stile})"><rect width="${W}" height="${H}" fill="${mondo ? st.carta : st.mare}"/><g filter="url(#mano-${stile})"${mondo ? ` clip-path="url(#ovale-${stile})"` : ''}>${sotto.join('\n')}<g class="f">${figure.map(f => f[1]).join('')}</g></g>
 <g>${t.citta.map(c => `<g data-k="${esc(c.chiave)}" data-punto="">${mondo ? `<g transform="translate(${n1(c.x)} ${n1(c.y)}) scale(.72) translate(${n1(-c.x)} ${n1(-c.y)})">${centro(c, st, antica)}</g>` : centro(c, st, antica)}</g>`).join('')}</g>${sopra.join('\n')}<g>${testi.join('\n')}</g>${cornice}
 <g class="fuso" pointer-events="none"><rect width="${W}" height="${H}" filter="url(#carta-${stile})" opacity="${st.macchia}"/><rect width="${W}" height="${H}" fill="url(#bordo-${stile})"/></g></g></svg>`;
-    return {svg, elementi, senzaPosto: nomi ? elementi.filter(e => e.vicino && e.nome.trim() && !e.centro).map(e => e.nome) : [], scritte: scritte.length, monti: monti.length, figure: figure.length};
+    return {svg, ...esito, monti: monti.length, figure: figure.length};
   }
 
   return {disegna, STILI};
@@ -1848,6 +2017,7 @@ function mostraDisegno(svg, stile) {
   e.setAttribute('width', terreno.W);
   e.setAttribute('height', terreno.H);
   strato = null;
+  riquadro.dataset.stile = stile;
   foglio.replaceChildren(document.importNode(e, true));
 }
 

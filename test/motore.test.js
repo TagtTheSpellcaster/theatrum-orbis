@@ -49,3 +49,13 @@ test('più acqua, meno terra: ogni forma resta abitabile', () => {
     for (const t of mappe) assert.ok(t.citta.length > 10 && t.stati.length > 2);
   }
 });
+
+test('cambiare stile non sposta le città, e i dati sullo schermo sono quelli della mappa', () => {
+  for (const forma of ['costa', 'planisfero']) {
+    const t = Terreno.crea({seme: 'orbis', forma}), [a, b] = ['tolkien', 'futura'].map(s => Disegno.disegna(t, s));
+    assert.deepEqual(a.elementi.map(e => [e.chiave, e.punto]), b.elementi.map(e => [e.chiave, e.punto]));
+    let tutto = 0, acqua = 0;
+    for (let i = 0; i < t.N; i++) if (t.dentro(t.px(i), t.py(i))) { tutto++; acqua += !(t.ghiacci[i] > 0) && (!t.terra(i) || t.lago[i] > 0); }
+    assert.ok(b.svg.includes(`${Math.round(acqua / tutto * 100)}%`));
+  }
+});

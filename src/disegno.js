@@ -1,6 +1,7 @@
 // Motore: disegna in SVG la geografia di terreno.js. Restituisce testo: non usa la pagina.
 import {Calcolo} from './calcolo.js';
 import {Terreno} from './terreno.js';
+import {Futuro} from './futuro.js';
 
 export const Disegno = (() => {
   const T = Terreno, {sin, cos, hypot, quad} = Calcolo;
@@ -13,6 +14,7 @@ export const Disegno = (() => {
       nome: 'Mappa antica', carta: '#e9d6a6', mare: '#d8cda6', monte: '#dcc08a', inchiostro: '#4a3018', rosso: '#8c2f1c', strada: '#8a5a32',
       font: "'Palatino Linotype','Book Antiqua',Palatino,'URW Palladio L',serif", ruvido: 1.1, macchia: .34,
     },
+    futura: Futuro.STILE,
   };
   const TINTE = ['#c8553d', '#6f8f4e', '#d9a129', '#5b7f93', '#9a5f86'];
   const n1 = x => (Math.round(x * 10) / 10).toString();
@@ -404,8 +406,59 @@ export const Disegno = (() => {
       + tondo(W0 - 94, 756, sfera);
   }
 
-  /* ---------- mappa ---------- */
+  /* ---------- figure comuni agli stili ---------- */
 
+  /** Il contorno di ciò che nel campo è positivo; `volte` ammorbidisce le maschere a gradino. */
+  function sagoma(t, campo, volte) {
+    let c = campo;
+    for (let k = 0; k < volte; k++) c = c.map((v, i) => i < t.NX || i >= t.N - t.NX ? v : (v * 2 + c[i - 1] + c[i + 1] + c[i - t.NX] + c[i + t.NX]) / 6);
+    return t.contorni(c).map(l => chiusa(ammorbidisci(l))).join('');
+  }
+
+  /** I confini degli stati. Con più di cinque stati due vicini non devono avere la stessa tinta. */
+  function sagomeStati(t) {
+    const {N, mondo} = t, tinte = t.stati.map((_, n) => n % 5);
+    if (mondo) {
+      const vicini = t.stati.map(() => new Set());
+      for (let i = 0; i < N; i++) for (const d of [1, 2, 3, t.NX, 2 * t.NX, 3 * t.NX]) { const a = t.stato[i], b = t.stato[i + d]; if (a >= 0 && b >= 0 && a !== b && t.terra(i) && t.terra(i + d)) { vicini[a].add(b); vicini[b].add(a); } }
+      const usi = [0, 0, 0, 0, 0];
+      tinte.forEach((_, n) => {
+        const scontri = k => [...vicini[n]].filter(v => v < n && tinte[v] === k).length;
+        tinte[n] = [0, 1, 2, 3, 4].sort((a, b) => scontri(a) - scontri(b) || usi[a] - usi[b])[0];
+        usi[tinte[n]]++;
+      });
+    }
+    return t.stati.map((_, n) => ({d: sagoma(t, Float32Array.from({length: N}, (_, i) => t.stato[i] === n ? .5 : -.5), 2), tinta: tinte[n]}));
+  }
+
+  /** I fiumi, più larghi verso la foce. */
+  function corsi(t, massimo) {
+    let corsi = '';
+    const {mondo} = t;
+    for (const f of t.fiumi) {
+      const l = f.punti, grosso = p => Math.min(massimo, .55 + Math.sqrt(p[2]) * .034), sinistra = [], des = [];
+      l.forEach((p, i) => {
+        const a = l[Math.max(0, i - 1)], b = l[Math.min(l.length - 1, i + 1)], m = hypot(b[0] - a[0], b[1] - a[1]) || 1, g = grosso(p) * (mondo ? .7 : 1) / 2 * Math.min(1, .35 + (l.length - 1 - i) / 12);
+        sinistra.push([p[0] + (b[1] - a[1]) / m * g, p[1] - (b[0] - a[0]) / m * g]); des.push([p[0] - (b[1] - a[1]) / m * g, p[1] + (b[0] - a[0]) / m * g]);
+      });
+      corsi += chiusa([...sinistra, ...des.reverse()]);
+    }
+    return corsi;
+  }
+
+  function disegnaFuturo(t, st, terra, testi, defs) {
+    const {W, H, mondo} = t, stile = 'futura', titolo = t.titolo.toUpperCase();
+    const s = Futuro.scena(t, {n1, linea, chiusa, larghezza, ovale, terra, titolo, titoloSicuro: esc(titolo), chiaveTitolo: esc(`titolo/${t.titoloOriginale}`),
+      sagoma: (campo, volte) => sagoma(t, campo, volte), corsi: massimo => corsi(t, massimo), confini: sagomeStati(t), lago: l => chiusa(ammorbidisci(l.punti))});
+    const citta = t.citta.map(c => `<g data-k="${esc(c.chiave)}" data-punto="">${mondo ? `<g transform="translate(${n1(c.x)} ${n1(c.y)}) scale(.75) translate(${n1(-c.x)} ${n1(-c.y)})">${Futuro.simbolo(c, n1)}</g>` : Futuro.simbolo(c, n1)}</g>`).join('');
+    return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Mappa di ${esc(t.titolo)}, stile ${st.nome}" class="${stile}">
+<style>.${stile} text{font-family:${st.font};fill:${st.inchiostro};paint-order:stroke;stroke-linejoin:round;font-style:normal}.${stile} text[fill="${st.rosso}"]{fill:${st.rosso}}.${stile} text[font-style]{fill:#8fdcf0}</style>
+<defs><clipPath id="terra-${stile}"><path d="${terra}"/></clipPath><clipPath id="foglio-${stile}"><rect width="${W}" height="${H}"/></clipPath>${defs.join('')}${s.defs.join('')}</defs>
+<g clip-path="url(#foglio-${stile})"><rect width="${W}" height="${H}" fill="${st.carta}"/>${s.cielo}<g${mondo ? ` clip-path="url(#ovale-${stile})"` : ''}>${s.sotto.join('\n')}</g>
+<g>${citta}</g>${s.sopra.join('\n')}<g>${testi.join('\n')}</g>${s.cornice}</g></svg>`;
+  }
+
+  /* ---------- mappa ---------- */
 
   /** Disegna `t`, che può venire da Terreno.applica. `elementi` descrive ciò che ha un nome e dove si trova. */
   function disegna(t, stile, opzioni = {}) {
@@ -435,6 +488,9 @@ export const Disegno = (() => {
     });
     elementi.unshift({chiave: `titolo/${t.titoloOriginale}`, tipo: 'titolo', nome: t.titolo, originale: t.titoloOriginale, centro: null, vicino: null, punto: null, avviso: null});
 
+    const esito = {elementi, senzaPosto: nomi ? elementi.filter(e => e.vicino && e.nome.trim() && !e.centro).map(e => e.nome) : [], scritte: scritte.length};
+    if (stile === 'futura') return {svg: disegnaFuturo(t, st, terra, testi, defs), ...esito, monti: 0, figure: 0};
+
     /* ----- mare e coste ----- */
     if (antica) {
       const {x, y} = t.rosa;
@@ -454,24 +510,10 @@ export const Disegno = (() => {
     sotto.push(`<path d="${terra}" fill="${st.carta}" stroke="${st.inchiostro}" stroke-width="${(antica ? 1.5 : 1.7) * (mondo ? .8 : 1)}" stroke-linejoin="round"/>`);
 
     /* ----- confini ----- */
-    // con più di cinque stati due vicini non devono avere la stessa tinta
-    const tinte = t.stati.map((_, n) => n % 5);
-    if (mondo) {
-      const vicini = t.stati.map(() => new Set());
-      for (let i = 0; i < N; i++) for (const d of [1, 2, 3, t.NX, 2 * t.NX, 3 * t.NX]) { const a = t.stato[i], b = t.stato[i + d]; if (a >= 0 && b >= 0 && a !== b && t.terra(i) && t.terra(i + d)) { vicini[a].add(b); vicini[b].add(a); } }
-      const usi = [0, 0, 0, 0, 0];
-      tinte.forEach((_, n) => {
-        const scontri = k => [...vicini[n]].filter(v => v < n && tinte[v] === k).length;
-        tinte[n] = [0, 1, 2, 3, 4].sort((a, b) => scontri(a) - scontri(b) || usi[a] - usi[b])[0];
-        usi[tinte[n]]++;
-      });
-    }
-    if (antica) t.stati.forEach((s, n) => {
-      let c = Float32Array.from({length: N}, (_, i) => t.stato[i] === n ? .5 : -.5);
-      for (let k = 0; k < 2; k++) c = c.map((v, i) => i < t.NX || i >= N - t.NX ? v : (v * 2 + c[i - 1] + c[i + 1] + c[i - t.NX] + c[i + t.NX]) / 6);
-      const d = t.contorni(c).map(l => chiusa(ammorbidisci(l))).join(''), id = `stato-${n}`;
+    if (antica) sagomeStati(t).forEach((s, n) => {
+      const {d} = s, id = `stato-${n}`;
       defs.push(`<clipPath id="${id}"><path d="${d}"/></clipPath>`);
-      const tinta = TINTE[tinte[n]];
+      const tinta = TINTE[s.tinta];
       sotto.push(`<g clip-path="url(#terra-${stile})"><g clip-path="url(#${id})"><path d="${d}" fill="${tinta}" fill-opacity=".1" stroke="${tinta}" stroke-width="${22 * sc}" stroke-opacity=".16"/><path d="${d}" fill="none" stroke="${tinta}" stroke-width="${9 * sc}" stroke-opacity=".3"/><path d="${terra}" fill="none" stroke="${tinta}" stroke-width="${10 * sc}" stroke-opacity=".28"/></g><path d="${d}" fill="none" stroke="${st.inchiostro}" stroke-width="1" stroke-dasharray="1.5 3.5" stroke-linecap="round"/></g>`);
     });
 
@@ -481,16 +523,7 @@ export const Disegno = (() => {
     }
 
     /* ----- acque ----- */
-    let corsi = '';
-    for (const f of t.fiumi) {
-      const l = f.punti, grosso = p => Math.min(antica ? 4 : 3.4, .55 + Math.sqrt(p[2]) * .034), sinistra = [], des = [];
-      l.forEach((p, i) => {
-        const a = l[Math.max(0, i - 1)], b = l[Math.min(l.length - 1, i + 1)], m = hypot(b[0] - a[0], b[1] - a[1]) || 1, g = grosso(p) * (mondo ? .7 : 1) / 2 * Math.min(1, .35 + (l.length - 1 - i) / 12);
-        sinistra.push([p[0] + (b[1] - a[1]) / m * g, p[1] - (b[0] - a[0]) / m * g]); des.push([p[0] - (b[1] - a[1]) / m * g, p[1] + (b[0] - a[0]) / m * g]);
-      });
-      corsi += chiusa([...sinistra, ...des.reverse()]);
-    }
-    sotto.push(`<g clip-path="url(#terra-${stile})"><path d="${corsi}" fill="${antica ? '#56737a' : st.inchiostro}"/></g>`);
+    sotto.push(`<g clip-path="url(#terra-${stile})"><path d="${corsi(t, antica ? 4 : 3.4)}" fill="${antica ? '#56737a' : st.inchiostro}"/></g>`);
     for (const l of t.laghi) {
       const d = chiusa(ammorbidisci(l.punti)), id = `lago-${n1(l.x)}-${n1(l.y)}-${stile}`;
       let righe = '';
@@ -575,7 +608,7 @@ export const Disegno = (() => {
 <g clip-path="url(#foglio-${stile})"><rect width="${W}" height="${H}" fill="${mondo ? st.carta : st.mare}"/><g filter="url(#mano-${stile})"${mondo ? ` clip-path="url(#ovale-${stile})"` : ''}>${sotto.join('\n')}<g class="f">${figure.map(f => f[1]).join('')}</g></g>
 <g>${t.citta.map(c => `<g data-k="${esc(c.chiave)}" data-punto="">${mondo ? `<g transform="translate(${n1(c.x)} ${n1(c.y)}) scale(.72) translate(${n1(-c.x)} ${n1(-c.y)})">${centro(c, st, antica)}</g>` : centro(c, st, antica)}</g>`).join('')}</g>${sopra.join('\n')}<g>${testi.join('\n')}</g>${cornice}
 <g class="fuso" pointer-events="none"><rect width="${W}" height="${H}" filter="url(#carta-${stile})" opacity="${st.macchia}"/><rect width="${W}" height="${H}" fill="url(#bordo-${stile})"/></g></g></svg>`;
-    return {svg, elementi, senzaPosto: nomi ? elementi.filter(e => e.vicino && e.nome.trim() && !e.centro).map(e => e.nome) : [], scritte: scritte.length, monti: monti.length, figure: figure.length};
+    return {svg, ...esito, monti: monti.length, figure: figure.length};
   }
 
   return {disegna, STILI};

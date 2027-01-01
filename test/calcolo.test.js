@@ -16,7 +16,7 @@ test('le funzioni del motore valgono quanto quelle del browser', () => {
 });
 
 test('il motore usa solo calcoli uguali in ogni browser', () => {
-  for (const f of ['calcolo', 'terreno', 'disegno']) {
+  for (const f of ['calcolo', 'terreno', 'futuro', 'disegno']) {
     const codice = readFileSync(new URL(`../src/${f}.js`, import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, '');
     assert.doesNotMatch(codice, /\*\*|Math\.(?!PI\b|abs\b|ceil\b|floor\b|round\b|trunc\b|sign\b|min\b|max\b|sqrt\b|imul\b)\w+|toLocale|Intl|\bDate\b/, f);
   }
