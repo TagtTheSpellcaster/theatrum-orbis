@@ -5,17 +5,38 @@ import {Disegno} from './disegno.js';
 export const FORMATO = 'theatrum-orbis';
 export const VERSIONE_FORMATO = 1;
 export const SEME_MASSIMO = 40;
+export const NOME_MASSIMO = 60;
 
 export const nuovaMappa = (scelte = {}) => ({
   formato: FORMATO, versioneFormato: VERSIONE_FORMATO, motore: MOTORE,
-  seme: 'orbis', forma: 'costa', montagne: 5, foreste: 5, stile: 'tolkien', nomi: true, ...scelte,
+  seme: 'orbis', forma: 'costa', montagne: 5, foreste: 5, stile: 'tolkien', nomi: true, modifiche: {}, ...scelte,
 });
 
-/** Applica delle scelte. Se cambia la geografia, la mappa è opera del motore attuale. */
-export function conScelte(mappa, scelte) {
-  const nuova = {...mappa, ...scelte};
-  if (['seme', 'forma', 'montagne', 'foreste'].some(k => nuova[k] !== mappa[k])) nuova.motore = MOTORE;
-  return nuova;
+export const cambiaGeografia = (mappa, scelte) => ['seme', 'forma', 'montagne', 'foreste'].some(k => k in scelte && scelte[k] !== mappa[k]);
+
+/** Applica delle scelte. Con un'altra geografia le modifiche a mano non hanno più oggetto, e il motore è quello attuale. */
+export const conScelte = (mappa, scelte) => ({...mappa, ...scelte, ...(cambiaGeografia(mappa, scelte) && {motore: MOTORE, modifiche: {}})});
+
+/** Cambia nome, `punto` o `scritta` di un elemento; null toglie la modifica e ripristina l'originale. */
+export function conModifica(mappa, chiave, cambi) {
+  const modifiche = {...mappa.modifiche}, resto = Object.entries({...modifiche[chiave], ...cambi}).filter(([, v]) => v !== null);
+  delete modifiche[chiave];
+  return {...mappa, modifiche: resto.length ? {...modifiche, [chiave]: Object.fromEntries(resto)} : modifiche};
+}
+
+const oggetto = v => v !== null && typeof v === 'object' && !Array.isArray(v);
+const coppia = v => Array.isArray(v) && v.length === 2 && v.every(n => Number.isFinite(n) && Math.abs(n) < 5000);
+const REGOLE_MODIFICA = {nome: v => typeof v === 'string' && v.length <= NOME_MASSIMO, punto: coppia, scritta: coppia};
+/** Tiene le modifiche leggibili e quelle con campi sconosciuti; `intere` è falso se ne ha scartata qualche parte. */
+function leggiModifiche(dati) {
+  if (dati === undefined) return {modifiche: {}, intere: true};
+  if (!oggetto(dati)) return {modifiche: {}, intere: false};
+  let intere = true;
+  const voci = Object.entries(dati).map(([chiave, m]) => {
+    if (!oggetto(m)) { intere = false; return [chiave, {}]; }
+    return [chiave, Object.fromEntries(Object.entries(m).filter(([k, v]) => !Object.hasOwn(REGOLE_MODIFICA, k) || REGOLE_MODIFICA[k](v) || (intere = false)))];
+  });
+  return {modifiche: Object.fromEntries(voci.filter(([, m]) => Object.keys(m).length)), intere};
 }
 
 const grado = v => Number.isInteger(v) && v >= 0 && v <= 10;
@@ -41,6 +62,9 @@ export function leggiMappa(testo) {
   if (dati.versioneFormato > VERSIONE_FORMATO) throw new ErroreFile('futuro');
   const base = nuovaMappa(), mappa = {...base, ...dati}, corretti = [];
   for (const [campo, valido] of Object.entries(REGOLE)) if (!valido(dati[campo])) { mappa[campo] = base[campo]; corretti.push(campo); }
+  const {modifiche, intere} = leggiModifiche(dati.modifiche);
+  mappa.modifiche = modifiche;
+  if (!intere) corretti.push('modifiche');
   return {mappa, corretti, altroMotore: mappa.motore !== MOTORE};
 }
 

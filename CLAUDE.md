@@ -22,6 +22,7 @@ Il formato dei dati è in `FORMATO.md`: provvisorio fino alla 0.3, poi un contra
 - Sorgenti in `src/`, composti da `build.py` (solo libreria standard di Python 3) in un unico `docs/index.html`.
 - Non modificare mai `docs/` a mano.
 - **Motore:** `terreno.js` (geografia) e `disegno.js` (SVG come testo). Non usano la pagina, non hanno dipendenze e si modificano solo in questo repository.
+- **Modifiche a mano:** si applicano sopra la geografia del seme (`Terreno.applica`) e non devono spostare gli altri elementi.
 - **Versione del motore:** `MOTORE` in `terreno.js` aumenta quando lo stesso seme, con le stesse scelte, dà un'altra geografia. Una prova lo ricorda.
 - Logica dei dati e della vista separata dall'interfaccia: deve essere provabile senza browser.
 - Prove in `test/` (`node --test`). Eseguirle dopo ogni modifica.

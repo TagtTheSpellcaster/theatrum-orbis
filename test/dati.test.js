@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {nuovaMappa, conScelte, leggiMappa, scriviMappa, nomeFile, semeACaso, Storia} from '../src/dati.js';
+import {nuovaMappa, conScelte, conModifica, leggiMappa, scriviMappa, nomeFile, semeACaso, Storia} from '../src/dati.js';
 import {T} from '../src/testi.js';
 
 test('scrivere e rileggere dà la stessa mappa', () => {
@@ -34,6 +34,30 @@ test('motore diverso: il file si apre e l’app avvisa', () => {
   assert.ok(altroMotore);
   assert.equal(conScelte(mappa, {stile: 'antica', seme: mappa.seme}).motore, 99);
   assert.equal(conScelte(mappa, {seme: 'x'}).motore, nuovaMappa().motore);
+});
+
+test('modifiche a mano: si aggiungono, si tolgono e si rileggono', () => {
+  const a = conModifica(nuovaMappa(), 'citta/Tarovan', {nome: 'Minas', punto: [10, 20]}), b = conModifica(a, 'citta/Tarovan', {nome: null});
+  assert.deepEqual(a.modifiche, {'citta/Tarovan': {nome: 'Minas', punto: [10, 20]}});
+  assert.deepEqual(b.modifiche, {'citta/Tarovan': {punto: [10, 20]}});
+  assert.deepEqual(conModifica(b, 'citta/Tarovan', {punto: null}), nuovaMappa());
+  assert.deepEqual(leggiMappa(scriviMappa(a)), {mappa: a, corretti: [], altroMotore: false});
+  assert.deepEqual(conScelte(a, {stile: 'antica', seme: a.seme}).modifiche, a.modifiche);
+  assert.deepEqual(conScelte(a, {seme: 'x'}).modifiche, {});
+});
+
+test('un file della 0.1 si apre senza segnalazioni', () => {
+  const {modifiche, ...vecchia} = nuovaMappa();
+  assert.deepEqual(leggiMappa(scriviMappa(vecchia)), {mappa: nuovaMappa(), corretti: [], altroMotore: false});
+});
+
+test('modifiche rovinate: si tiene il resto e si segnala', () => {
+  const leggi = modifiche => leggiMappa(JSON.stringify({...nuovaMappa(), modifiche}));
+  const {mappa, corretti} = leggi({a: 3, b: {nome: 4, punto: [1, 2]}, c: {punto: [1, 'x'], scritta: [1]}, d: {nome: 'x'.repeat(61)}, e: {nome: '', futuro: 1}});
+  assert.deepEqual(mappa.modifiche, {b: {punto: [1, 2]}, e: {nome: '', futuro: 1}});
+  assert.deepEqual(corretti, ['modifiche']);
+  assert.ok(T.file.campi.modifiche);
+  assert.deepEqual(leggi([]).corretti, ['modifiche']);
 });
 
 test('annulla e ripeti', () => {

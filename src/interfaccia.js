@@ -2,7 +2,7 @@
 import {VERSIONE, T} from './testi.js';
 import {Terreno} from './terreno.js';
 import {Disegno} from './disegno.js';
-import {nuovaMappa, conScelte, leggiMappa, scriviMappa, nomeFile, semeACaso, Storia, SEME_MASSIMO} from './dati.js';
+import {nuovaMappa, conScelte, conModifica, cambiaGeografia, leggiMappa, scriviMappa, nomeFile, semeACaso, Storia, SEME_MASSIMO, NOME_MASSIMO} from './dati.js';
 import {adatta, limita, ingrandisci, sposta} from './vista.js';
 
 /** Crea un elemento; i figli di testo restano testo. */
@@ -30,18 +30,43 @@ function avverti(titolo, ...testi) {
   d.showModal();
 }
 
+/** Chiede conferma: vero solo se si preme il pulsante che agisce. */
+function chiedi({titolo, testo, si, no}) {
+  return new Promise(ok => {
+    const d = h('dialog', {'aria-labelledby': 'titolo-domanda', onclose: () => { d.remove(); ok(d.returnValue === 'si'); }},
+      h('h2', {id: 'titolo-domanda'}, titolo), h('p', {}, testo), h('form', {method: 'dialog', class: 'fila'}, h('button', {value: 'no'}, no), h('button', {value: 'si', class: 'pri'}, si)));
+    document.body.append(d);
+    d.showModal();
+  });
+}
+
 /* ---------- stato ---------- */
 
 function ultimaMappa() {
   try { return leggiMappa(preferenza.leggi('mappa') ?? '').mappa; } catch { return nuovaMappa(); }
 }
 const storia = new Storia(ultimaMappa());
-let terreno = null, chiaveTerreno = '', disegno = null; // ciò che si vede ora
+let terreno = null, chiaveTerreno = '';                 // geografia del seme
+let carta = null, disegno = null;                      // la stessa con le modifiche a mano, e ciò che si vede ora
+let scelto = null;                                     // {chiave, parte}: l'elemento scelto e che cosa se ne sposta
 let suFile = null;                                     // {nome, testo, scaricata}: l'ultimo file aperto o salvato
 
 /* ---------- comandi ---------- */
 
-const cambia = scelte => { if (storia.cambia(conScelte(storia.attuale, scelte))) aggiorna(); };
+let domanda = false;
+async function cambia(scelte) {
+  if (domanda) return;
+  fissaSpostamento();
+  const mappa = storia.attuale;
+  if (cambiaGeografia(mappa, scelte) && Object.keys(mappa.modifiche).length) {
+    domanda = true;
+    const si = await chiedi(T.nuovaGeografia);
+    domanda = false;
+    if (!si) return mostraComandi();
+  }
+  if (storia.cambia(conScelte(mappa, scelte))) aggiorna();
+}
+function passo(verso) { fissaSpostamento(); storia[verso](); aggiorna(); }
 const forma = h('select', {onchange: () => cambia({forma: forma.value})}, Object.entries(Terreno.FORME).map(([k, n]) => h('option', {value: k}, n)));
 const stili = Object.entries(T.stili).map(([k, n]) => {
   const scelta = h('input', {type: 'radio', name: 'stile', value: k, onchange: () => cambia({stile: k})});
@@ -56,8 +81,8 @@ const cursore = campo => {
 const montagne = cursore('montagne'), foreste = cursore('foreste');
 const nomi = h('input', {type: 'checkbox', onchange: () => cambia({nomi: nomi.checked})});
 const senzaPosto = h('div', {hidden: true});
-const bottoneAnnulla = bottone(T.annulla, () => { storia.annulla(); aggiorna(); });
-const bottoneRipeti = bottone(T.ripeti, () => { storia.ripeti(); aggiorna(); });
+const bottoneAnnulla = bottone(T.annulla, () => passo('annulla'));
+const bottoneRipeti = bottone(T.ripeti, () => passo('ripeti'));
 const bottoneTema = bottone('', cambiaTema);
 const esporta = [bottone(T.svg, esportaSVG), bottone(T.png, esportaPNG)];
 const salvato = h('span', {id: 'salvato', class: 'mut'});
@@ -76,12 +101,139 @@ function componiPagina() {
         h('fieldset', {}, h('legend', {}, T.stile), stili.map(s => s.riga)),
         h('label', {}, T.forma, forma), h('label', {}, T.seme, seme), h('p', {id: 'aiuto-seme', class: 'mut'}, T.semeAiuto),
         bottone(T.nuova, () => cambia({seme: semeACaso()}), {class: 'pri'}),
-        montagne.riga, foreste.riga, h('label', {class: 'spunta'}, nomi, T.nomi), senzaPosto),
+        montagne.riga, foreste.riga, h('label', {class: 'spunta'}, nomi, T.nomi), pannello, senzaPosto),
       h('section', {id: 'tavola'}, riquadro, h('div', {id: 'zoom'},
         bottone('+', () => zoomAlCentro(1.5), {'aria-label': T.ingrandisci, title: T.ingrandisci}),
         bottone('−', () => zoomAlCentro(1 / 1.5), {'aria-label': T.rimpicciolisci, title: T.rimpicciolisci}),
         bottone(T.intera, () => mostraVista(adatta(misure())))))),
     h('footer', {}, h('span', {}, T.copyright), h('span', {}, T.versione(VERSIONE))), annunci);
+}
+
+/* ---------- elemento scelto ---------- */
+
+const elemento = () => disegno?.elementi.find(e => e.chiave === scelto?.chiave) ?? null;
+const modifica = cambi => { if (storia.cambia(conModifica(storia.attuale, scelto.chiave, cambi))) aggiorna(); };
+
+function scegli(chiave, parte) {
+  fissaSpostamento();
+  scelto = chiave ? {chiave, parte} : null;
+  const e = elemento();
+  if (e) {
+    if (!e.punto) scelto.parte = 'scritta'; else if (parte !== 'scritta' || !e.centro) scelto.parte = 'punto';
+    annunci.textContent = T.scelta(e.nome.trim() || e.originale);
+  }
+  mostraPannello();
+  mostraScelta();
+}
+
+const etichetta = e => e.nome === e.originale ? e.nome : T.era(e.nome.trim() || T.senzaNome, e.originale);
+const elenco = h('select', {onchange: () => scegli(elenco.value, 'punto')});
+const nome = h('input', {type: 'text', maxlength: NOME_MASSIMO, autocomplete: 'off', onchange: confermaNome, onkeydown: e => { if (e.key === 'Enter') confermaNome(); }});
+const dettagli = h('div', {class: 'colonna'});
+const orfane = h('p', {class: 'mut'});
+const togliTutto = bottone('', () => { fissaSpostamento(); if (storia.cambia({...storia.attuale, modifiche: {}})) aggiorna(); });
+const pannello = h('div', {class: 'colonna'}, h('label', {}, T.elemento, elenco), dettagli, orfane, togliTutto);
+
+function confermaNome() {
+  const e = elemento(), v = nome.value.trim();
+  if (e && v !== e.nome) { fissaSpostamento(); modifica({nome: v === e.originale ? null : v}); }
+}
+
+function mostraPannello() {
+  const e = elemento(), tutti = disegno?.elementi ?? [], m = storia.attuale.modifiche, fatte = Object.keys(m).length, note = new Set(tutti.map(x => x.chiave));
+  const ordine = new Intl.Collator('it');
+  elenco.replaceChildren(h('option', {value: ''}, T.nessuno), ...Object.entries(T.tipi).map(([tipo, titolo]) => {
+    const suoi = tutti.filter(x => x.tipo === tipo).sort((a, b) => ordine.compare(a.nome, b.nome));
+    return suoi.length ? h('optgroup', {label: titolo}, suoi.map(x => h('option', {value: x.chiave}, etichetta(x)))) : '';
+  }));
+  elenco.value = e?.chiave ?? '';
+  togliTutto.hidden = !fatte;
+  togliTutto.textContent = T.ripristinaTutto(fatte);
+  const perse = tutti.length ? Object.keys(m).filter(k => !note.has(k)) : [];
+  orfane.hidden = !perse.length;
+  orfane.textContent = `${T.orfane}: ${perse.map(k => m[k].nome || k.slice(k.indexOf('/') + 1)).join(', ')}.`;
+  if (!e) return dettagli.replaceChildren(h('p', {class: 'mut'}, T.elementoAiuto));
+  const sue = m[e.chiave] ?? {}, visibile = e.centro || e.punto;
+  nome.value = e.nome;
+  // il campo del nome non si ricrea, così non perde il cursore
+  const campo = nome.closest('label') ?? h('label', {}, T.nome, nome), parti = [
+    !e.nome.trim() && e.vicino && h('p', {class: 'mut'}, T.nomeVuoto),
+    e.avviso && h('p', {class: 'avviso'}, T.avvisi[e.avviso]),
+    e.vicino && !e.centro && e.nome.trim() && storia.attuale.nomi && [h('p', {class: 'avviso'}, T.nonPosto), bottone(T.metti, () => {
+      scelto.parte = 'scritta';
+      modifica({scritta: e.punto ? arrotonda([e.vicino[0] - e.punto[0], e.vicino[1] - e.punto[1]]) : arrotonda(e.vicino)});
+    })],
+    e.punto && e.centro && h('fieldset', {}, h('legend', {}, T.sposta), Object.entries(T.parti).map(([k, t]) => {
+      const r = h('input', {type: 'radio', name: 'parte', value: k, onchange: () => { fissaSpostamento(); scelto.parte = k; mostraScelta(); }});
+      r.checked = scelto.parte === k;
+      return h('label', {class: 'spunta'}, r, t);
+    })),
+    visibile && h('p', {class: 'mut'}, T.spostaAiuto),
+    h('div', {class: 'fila'}, sue.nome !== undefined && bottone(T.ripristinaNome, () => { fissaSpostamento(); modifica({nome: null}); }),
+      (sue.punto || sue.scritta) && bottone(T.ripristinaPosto, () => { annullaSpostamento(); modifica({punto: null, scritta: null}); })),
+  ].flat().filter(Boolean);
+  if (dettagli.firstChild !== campo) dettagli.replaceChildren(campo);
+  while (campo.nextSibling) campo.nextSibling.remove();
+  dettagli.append(...parti);
+}
+
+/* L'elemento scelto sta in un secondo SVG sopra la mappa: mentre si sposta, la mappa non si ridisegna. */
+const SVG = 'http://www.w3.org/2000/svg';
+const segni = chiave => [...(foglio.firstElementChild?.querySelectorAll('[data-k]') ?? [])].filter(x => x.dataset.k === chiave);
+let strato = null, spostamento = null, attesaTasti = 0;
+
+function mostraScelta() {
+  strato?.remove();
+  strato = null;
+  const e = elemento(), suoi = e ? segni(e.chiave) : [], mossi = suoi.filter(x => scelto.parte === 'punto' || !('punto' in x.dataset));
+  for (const x of foglio.querySelectorAll('.via')) x.classList.remove('via');
+  if (!mossi.length) return;
+  strato = document.createElementNS(SVG, 'svg');
+  for (const [k, v] of Object.entries({id: 'scelta', class: storia.attuale.stile, width: carta.W, height: carta.H, viewBox: `0 0 ${carta.W} ${carta.H}`, 'aria-hidden': 'true'})) strato.setAttribute(k, v);
+  const g = document.createElementNS(SVG, 'g');
+  for (const x of mossi) {
+    const b = x.getBBox(), r = document.createElementNS(SVG, 'rect');
+    for (const [k, v] of Object.entries({x: b.x - 3, y: b.y - 2, width: b.width + 6, height: b.height + 4, rx: 3})) r.setAttribute(k, v);
+    const copia = x.cloneNode(true);
+    copia.removeAttribute('data-k');
+    g.append(copia, r);
+  }
+  strato.append(g);
+  foglio.append(strato);
+}
+
+const arrotonda = p => p.map(v => Math.round(v * 10) / 10);
+function muovi(dx, dy) {
+  if (!strato) return;
+  spostamento = {dx: (spostamento?.dx ?? 0) + dx, dy: (spostamento?.dy ?? 0) + dy};
+  strato.firstChild.setAttribute('transform', `translate(${spostamento.dx} ${spostamento.dy})`);
+  for (const x of segni(scelto.chiave)) if (scelto.parte === 'punto' || !('punto' in x.dataset)) x.classList.add('via');
+}
+function annullaSpostamento() {
+  clearTimeout(attesaTasti);
+  if (!spostamento) return;
+  spostamento = null;
+  mostraScelta();
+}
+/** Scrive nella mappa lo spostamento in corso. */
+function fissaSpostamento() {
+  clearTimeout(attesaTasti);
+  const s = spostamento, e = elemento();
+  spostamento = null;
+  if (!s || !e) return;
+  const citta = scelto.parte === 'punto', da = citta ? e.punto : e.centro;
+  const a = [Math.max(14, Math.min(carta.W - 14, da[0] + s.dx)), Math.max(14, Math.min(carta.H - 14, da[1] + s.dy))];
+  modifica(citta ? {punto: arrotonda(a)} : {scritta: arrotonda(e.punto ? [a[0] - e.punto[0], a[1] - e.punto[1]] : a)});
+}
+
+/** L'elemento sotto il puntatore, o il più vicino entro pochi punti. */
+function sotto(x, y, tolleranza) {
+  let meglio = null;
+  for (const s of foglio.firstElementChild?.querySelectorAll('[data-k]') ?? []) {
+    const r = s.getBoundingClientRect(), d = Math.hypot(Math.max(r.left - x, 0, x - r.right), Math.max(r.top - y, 0, y - r.bottom)) + Math.hypot(x - (r.left + r.right) / 2, y - (r.top + r.bottom) / 2) * .001;
+    if (d <= tolleranza && (!meglio || d < meglio.d)) meglio = {d, chiave: s.dataset.k, parte: 'punto' in s.dataset ? 'punto' : 'scritta'};
+  }
+  return meglio;
 }
 
 /* ---------- tema ---------- */
@@ -112,41 +264,50 @@ function mostraDisegno(svg, stile) {
   }
   e.setAttribute('width', terreno.W);
   e.setAttribute('height', terreno.H);
+  strato = null;
   foglio.replaceChildren(document.importNode(e, true));
+}
+
+function mostraComandi() {
+  const mappa = storia.attuale;
+  forma.value = mappa.forma; seme.value = mappa.seme; nomi.checked = mappa.nomi;
+  for (const {scelta} of stili) scelta.checked = scelta.value === mappa.stile;
+  montagne.mostra(mappa.montagne); foreste.mostra(mappa.foreste);
 }
 
 let turno = 0;
 async function aggiorna() {
-  const mappa = storia.attuale, mio = ++turno;
+  const mappa = storia.attuale, mio = ++turno, {seme, forma, montagne, foreste} = mappa, chiave = JSON.stringify([seme, forma, montagne, foreste]);
   preferenza.scrivi('mappa', scriviMappa(mappa));
-  forma.value = mappa.forma; seme.value = mappa.seme; nomi.checked = mappa.nomi;
-  for (const {scelta} of stili) scelta.checked = scelta.value === mappa.stile;
-  montagne.mostra(mappa.montagne); foreste.mostra(mappa.foreste);
+  mostraComandi();
   mostraStato();
   attesa.textContent = T.disegno;
-  attesa.hidden = false;
+  attesa.hidden = chiave === chiaveTerreno; // le modifiche a mano si vedono quasi subito
   for (const b of esporta) b.disabled = true;
   // lascia comparire l'attesa prima del calcolo, che blocca la pagina per circa un secondo
   await new Promise(ok => setTimeout(ok, 30));
   if (mio !== turno) return;
   try {
-    const {seme, forma, montagne, foreste} = mappa, chiave = JSON.stringify([seme, forma, montagne, foreste]);
     if (chiave !== chiaveTerreno) { terreno = Terreno.crea({seme, forma, montagne, foreste}); chiaveTerreno = chiave; }
-    disegno = Disegno.disegna(terreno, mappa.stile, {nomi: mappa.nomi});
+    carta = Terreno.applica(terreno, mappa.modifiche);
+    disegno = Disegno.disegna(carta, mappa.stile, {nomi: mappa.nomi});
     mostraDisegno(disegno.svg, mappa.stile);
   } catch (e) {
     console.error(e);
-    disegno = null; chiaveTerreno = '';
+    disegno = carta = null; chiaveTerreno = '';
     foglio.replaceChildren();
     senzaPosto.hidden = true;
+    attesa.hidden = false;
     attesa.textContent = annunci.textContent = T.nonDisegnata;
     return;
   }
   attesa.hidden = true;
   for (const b of esporta) b.disabled = false;
   senzaPosto.hidden = !disegno.senzaPosto.length;
-  senzaPosto.replaceChildren(h('h2', {}, T.senzaPosto), h('ul', {}, disegno.senzaPosto.map(n => h('li', {}, n))));
-  annunci.textContent = T.pronta(terreno.titolo);
+  senzaPosto.replaceChildren(h('h2', {}, T.senzaPosto), h('ul', {}, disegno.elementi.filter(e => e.vicino && e.nome.trim() && !e.centro).map(e => h('li', {}, bottone(e.nome, () => scegli(e.chiave, 'scritta'), {class: 'nudo'})))));
+  annunci.textContent = T.pronta(carta.titolo);
+  mostraPannello();
+  mostraScelta();
   if (!vista) mostraVista(adatta(misure()));
 }
 
@@ -165,6 +326,7 @@ function mostraVista(v) {
 const zoomAlCentro = f => { if (vista) mostraVista(ingrandisci(vista, f, riquadro.clientWidth / 2, riquadro.clientHeight / 2, misure())); };
 
 function attivaZoom() {
+  let tocco = null, trascina = false;
   const dita = new Map(), punto = e => { const r = riquadro.getBoundingClientRect(); return [e.clientX - r.left - riquadro.clientLeft, e.clientY - r.top - riquadro.clientTop]; };
   riquadro.addEventListener('wheel', e => {
     if (!vista) return;
@@ -176,9 +338,27 @@ function attivaZoom() {
     if (e.button) return;
     riquadro.setPointerCapture(e.pointerId);
     dita.set(e.pointerId, punto(e));
+    if (dita.size > 1) { tocco = null; if (trascina) { trascina = false; annullaSpostamento(); } return; }
+    fissaSpostamento();
+    const s = sotto(e.clientX, e.clientY, e.pointerType === 'touch' ? 16 : 6);
+    tocco = {x: e.clientX, y: e.clientY, s, mosso: false};
   });
   riquadro.addEventListener('pointermove', e => {
     if (!dita.has(e.pointerId) || !vista) return;
+    if (tocco && !tocco.mosso) {
+      if (Math.hypot(e.clientX - tocco.x, e.clientY - tocco.y) < 4) return;
+      tocco.mosso = true;
+      // si trascina solo ciò che è già stato scelto: altrimenti si sposta la mappa
+      if (tocco.s && tocco.s.chiave === scelto?.chiave) {
+        if (scelto.parte !== tocco.s.parte) scegli(scelto.chiave, tocco.s.parte);
+        trascina = strato !== null;
+      }
+    }
+    if (trascina) {
+      const p = punto(e), q = dita.get(e.pointerId);
+      dita.set(e.pointerId, p);
+      return muovi((p[0] - q[0]) / vista.k, (p[1] - q[1]) / vista.k);
+    }
     const prima = [...dita.values()].slice(0, 2);
     dita.set(e.pointerId, punto(e));
     const dopo = [...dita.values()].slice(0, 2), centro = l => [0, 1].map(i => l.reduce((s, p) => s + p[i], 0) / l.length), a = centro(prima), b = centro(dopo);
@@ -189,11 +369,22 @@ function attivaZoom() {
     }
     mostraVista(v);
   });
-  for (const fine of ['pointerup', 'pointercancel', 'lostpointercapture']) riquadro.addEventListener(fine, e => dita.delete(e.pointerId));
+  for (const fine of ['pointerup', 'pointercancel', 'lostpointercapture']) riquadro.addEventListener(fine, e => {
+    if (!dita.delete(e.pointerId)) return;
+    if (trascina) { trascina = false; if (fine === 'pointerup') fissaSpostamento(); else annullaSpostamento(); }
+    else if (tocco && !tocco.mosso && fine === 'pointerup') scegli(tocco.s?.chiave, tocco.s?.parte);
+    tocco = null;
+  });
+  riquadro.addEventListener('dblclick', () => { if (scelto) { nome.focus(); nome.select(); } });
   riquadro.addEventListener('keydown', e => {
     if (e.ctrlKey || e.metaKey || e.altKey || !vista) return;
     const frecce = {ArrowLeft: [80, 0], ArrowRight: [-80, 0], ArrowUp: [0, 80], ArrowDown: [0, -80]}[e.key];
-    if (frecce) mostraVista(sposta(vista, ...frecce, misure()));
+    if (frecce && e.shiftKey && strato) {
+      muovi(-frecce[0] / 20, -frecce[1] / 20);
+      clearTimeout(attesaTasti);
+      attesaTasti = setTimeout(fissaSpostamento, 600);
+    } else if (e.key === 'Escape') scegli(null);
+    else if (frecce) mostraVista(sposta(vista, ...frecce, misure()));
     else if (e.key === '+' || e.key === '=') zoomAlCentro(1.25);
     else if (e.key === '-') zoomAlCentro(1 / 1.25);
     else if (e.key === '0') mostraVista(adatta(misure()));
@@ -227,7 +418,8 @@ function scarica(blob, nome) {
 }
 
 async function salvaFile() {
-  const testo = scriviMappa(storia.attuale), nome = nomeFile(terreno?.titolo ?? '', 'theatrum.json');
+  fissaSpostamento();
+  const testo = scriviMappa(storia.attuale), nome = nomeFile(carta?.titolo ?? '', 'theatrum.json');
   if (!conFile()) {
     scarica(new Blob([testo], {type: 'application/json'}), nome);
     suFile = {nome, testo, scaricata: true};
@@ -252,6 +444,7 @@ async function scegliFile() {
 async function apriFile(file) {
   let letto;
   try { letto = leggiMappa(await file.text()); } catch (e) { return avverti(T.file.titolo, T.file.errori[e.codice] ?? T.file.nonApribile); }
+  fissaSpostamento();
   storia.cambia(letto.mappa);
   // se qualcosa è stato corretto, la mappa aperta non è uguale al file
   suFile = {nome: file.name, testo: letto.corretti.length ? '' : scriviMappa(letto.mappa)};
@@ -260,11 +453,13 @@ async function apriFile(file) {
   if (avvisi.length) avverti(T.file.titolo, ...avvisi);
 }
 
-function esportaSVG() { scarica(new Blob([disegno.svg], {type: 'image/svg+xml'}), nomeFile(terreno.titolo, 'svg')); }
+/** Il disegno senza i segni che servono solo a questa pagina. */
+const daEsportare = () => disegno.svg.replace(/ data-(?:k|punto)="[^"]*"/g, '');
+function esportaSVG() { scarica(new Blob([daEsportare()], {type: 'image/svg+xml'}), nomeFile(carta.titolo, 'svg')); }
 
 async function esportaPNG() {
-  const l = terreno.W * 2, a = terreno.H * 2, nome = nomeFile(terreno.titolo, 'png');
-  const url = URL.createObjectURL(new Blob([disegno.svg.replace('<svg ', `<svg width="${l}" height="${a}" `)], {type: 'image/svg+xml'}));
+  const l = terreno.W * 2, a = terreno.H * 2, nome = nomeFile(carta.titolo, 'png');
+  const url = URL.createObjectURL(new Blob([daEsportare().replace('<svg ', `<svg width="${l}" height="${a}" `)], {type: 'image/svg+xml'}));
   try {
     const img = new Image();
     await new Promise((ok, no) => { img.onload = ok; img.onerror = () => no(new Error('SVG non caricato')); img.src = url; });
@@ -283,12 +478,11 @@ applicaTema();
 scuro.addEventListener('change', applicaTema);
 attivaZoom();
 addEventListener('keydown', e => {
-  if (!(e.ctrlKey || e.metaKey) || e.altKey || document.querySelector('dialog[open]') || e.target === seme) return;
+  if (!(e.ctrlKey || e.metaKey) || e.altKey || document.querySelector('dialog[open]') || e.target.matches('input:not([type]), input[type=text]')) return;
   const k = e.key.toLowerCase(), ripeti = k === 'y' || k === 'z' && e.shiftKey;
   if (k !== 'z' && !ripeti) return;
   e.preventDefault();
-  if (ripeti) storia.ripeti(); else storia.annulla();
-  aggiorna();
+  passo(ripeti ? 'ripeti' : 'annulla');
 });
 aggiorna();
 if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(e => console.warn(e));

@@ -1,5 +1,16 @@
 # Modifiche
 
+## 0.2.0 – 2027-01-01
+
+- Ogni nome si può cambiare, compreso il titolo: l'elemento si sceglie con un clic sulla mappa o da un elenco.
+- Città e scritte si spostano trascinandole o da tastiera. Il resto della mappa resta fermo.
+- Le strade seguono le città spostate. Una città in mare o in un lago si può lasciare dov'è: l'app lo segnala.
+- I nomi rimasti senza posto si possono mettere sulla mappa a mano.
+- Ogni elemento può tornare al nome e al posto originali; le modifiche si tolgono anche tutte insieme.
+- Cambiare seme, forma, monti o boschi elimina le modifiche a mano: l'app chiede conferma e «Annulla» le riporta.
+- Il formato ha il nuovo campo `modifiche`. I file della 0.1 si aprono come prima.
+- La geografia è la stessa della 0.1; cambia soltanto qualche tratto di penna in monti, alberi e colline.
+
 ## 0.1.0 – 2027-01-01
 
 Prima versione, nata dal prototipo di Orbis Fictus.

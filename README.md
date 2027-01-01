@@ -9,14 +9,16 @@ Apri `docs/index.html` nel browser. Non servono account né connessione.
 
 - **Mappa:** scegli forma, stile, monti e boschi. «Nuova mappa» cambia il seme; lo stesso seme, con le stesse scelte, ricrea la stessa mappa.
 - **Zoom:** rotella o due dita per ingrandire, trascinamento per spostarsi. Da tastiera, sulla mappa: `+`, `-`, frecce, `0` per vederla intera.
+- **Nomi e posti:** scegli un elemento con un clic o dall'elenco «Elemento», poi cambia il nome o trascinalo. Da tastiera: `Maiusc` e frecce; `Esc` lascia la scelta. Le strade seguono le città.
 - **Annulla e ripeti:** `Ctrl+Z` e `Ctrl+Maiusc+Z`, fino alla chiusura della pagina.
 - **Salvataggio:** «Salva file» scrive un piccolo `.theatrum.json` con le scelte che ricreano la mappa. L'ultima mappa resta anche nel browser, ma cancellare i dati del sito la elimina.
 - **Esportazione:** SVG, oppure PNG da 2400 × 1680 punti.
 
 ## Limiti
 
-- I nomi sono inventati e per ora non si modificano.
-- Qualche nome può restare senza posto: è elencato accanto ai comandi.
+- Le modifiche a mano valgono per una geografia: cambiando seme, forma, monti o boschi si perdono, dopo una conferma.
+- I confini degli stati non seguono le capitali spostate.
+- Qualche nome può restare senza posto: è elencato accanto ai comandi e si mette sulla mappa a mano.
 - Nel planisfero una terra che tocca il bordo prosegue dall'altra parte, ma monti, fiumi e confini non combaciano.
 - I caratteri sono quelli del sistema: dove manca Palatino l'aspetto cambia.
 

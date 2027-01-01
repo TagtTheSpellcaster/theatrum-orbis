@@ -20,7 +20,7 @@ test('la geografia di un seme non cambia senza cambiare MOTORE', () => {
 test('senza nomi restano solo titolo e gradi', () => {
   const t = Terreno.crea({seme: 'orbis'}), d = Disegno.disegna(t, 'tolkien', {nomi: false});
   assert.equal(d.scritte, 0);
-  assert.ok(!d.svg.includes(t.citta[0].nome));
+  assert.ok(!d.svg.includes(`>${t.citta[0].nome}<`));
 });
 
 test('ovale di Ortelio: proiezione e inversa coincidono', () => {

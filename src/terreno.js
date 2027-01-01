@@ -227,6 +227,8 @@ export const Terreno = (() => {
     costa: 'Costa occidentale', orientale: 'Costa orientale', continente: 'Continente', interno: 'Mare interno', arcipelago: 'Arcipelago', planisfero: 'Planisfero',
   };
 
+  const TIPI = ['continenti', 'stati', 'citta', 'mari', 'catene', 'boschi', 'laghi', 'fiumi', 'ignote'];
+
   // nomi inventati, sillaba per sillaba
   function creaNomi(caso) {
     const A = ['Bren', 'Cal', 'Dor', 'Ester', 'Fal', 'Gar', 'Hel', 'Ister', 'Kor', 'Lan', 'Mar', 'Nev', 'Ost', 'Per', 'Quer', 'Rov', 'Sel', 'Tar', 'Ul', 'Val', 'Ver', 'Zar', 'Ard', 'Bel', 'Cor', 'Ond', 'Sil', 'Tor'];
@@ -453,40 +455,45 @@ export const Terreno = (() => {
     for (let i = 0; i < N; i++) if (gelo(i)) stato[i] = -1;
 
     // strade: collegano i centri della stessa terra, aggirando i monti
-    const strade = [], via = new Map(), lega = citta.map((_, i) => i), capo = i => lega[i] === i ? i : capo(lega[i]);
-    const coppie = [];
-    if (!mondo) citta.forEach((a, i) => citta.slice(0, i).forEach((b, j) => { const d = Math.hypot(a.x - b.x, a.y - b.y); if (a.massa === b.massa && d < 330 && a.rango + b.rango < 4) coppie.push([d, i, j]); }));
-    for (const [, a, b] of coppie.sort((x, y) => x[0] - y[0])) {
-      if (capo(a) === capo(b)) continue;
-      const meta = citta[b], k = new Map([[citta[a].i, 0]]), da = new Map(), r = new Coda(), chiuse = new Set();
-      r.metti(citta[a].i, 0);
-      while (!r.vuota) {
-        const i = r.togli();
-        if (i === meta.i) break;
-        if (chiuse.has(i)) continue;
-        chiuse.add(i);
-        perVicini(i, (j, l) => {
-          if (!terra(j) || lago[j] || daMare[j] < 5 && j !== meta.i) return;
-          const c = k.get(i) + l * (via.has(j) ? .45 : 1 + rilievo[j] * 22 + (fiume[j] ? 2.5 : 0) + (bosco[j] ? .6 : 0) + (palude[j] ? .8 : 0) + .5 * Math.abs(dettaglio(px(j) / 40, py(j) / 40)));
-          if (c < (k.get(j) ?? Infinity)) { k.set(j, c); da.set(j, i); r.metti(j, c + .45 * Math.hypot(px(j) - meta.x, py(j) - meta.y) / P); }
-        });
-      }
-      if (!da.has(meta.i)) continue;
-      lega[capo(a)] = capo(b);
-      const celle = [meta.i];
-      while (da.has(celle.at(-1))) celle.push(da.get(celle.at(-1)));
-      let tratto = [];
-      const chiudi = () => {
-        if (tratto.length > 2) {
-          const l = media(tratto.map((i, n) => via.get(i) ?? ((n === 0 || n === tratto.length - 1) && posto.get(i)) ?? sposta(i)).map((p, n) => p || sposta(tratto[n])), 5);
-          tratto.forEach((i, n) => { if (!via.has(i)) via.set(i, l[n]); });
-          strade.push(l);
+    const tracciaStrade = citta => {
+      const strade = [], via = new Map(), lega = citta.map((_, i) => i), capo = i => lega[i] === i ? i : capo(lega[i]);
+      const coppie = [];
+      const spostate = new Map(citta.filter(c => c.spostata).map(c => [c.i, [c.x, c.y]]));
+      if (!mondo) citta.forEach((a, i) => citta.slice(0, i).forEach((b, j) => { const d = Math.hypot(a.x - b.x, a.y - b.y); if (a.massa === b.massa && a.massa >= 0 && d < 330 && a.rango + b.rango < 4) coppie.push([d, i, j]); }));
+      for (const [, a, b] of coppie.sort((x, y) => x[0] - y[0])) {
+        if (capo(a) === capo(b)) continue;
+        const meta = citta[b], k = new Map([[citta[a].i, 0]]), da = new Map(), r = new Coda(), chiuse = new Set();
+        r.metti(citta[a].i, 0);
+        while (!r.vuota) {
+          const i = r.togli();
+          if (i === meta.i) break;
+          if (chiuse.has(i)) continue;
+          chiuse.add(i);
+          perVicini(i, (j, l) => {
+            if (!terra(j) || lago[j] || daMare[j] < 5 && j !== meta.i) return;
+            const c = k.get(i) + l * (via.has(j) ? .45 : 1 + rilievo[j] * 22 + (fiume[j] ? 2.5 : 0) + (bosco[j] ? .6 : 0) + (palude[j] ? .8 : 0) + .5 * Math.abs(dettaglio(px(j) / 40, py(j) / 40)));
+            if (c < (k.get(j) ?? Infinity)) { k.set(j, c); da.set(j, i); r.metti(j, c + .45 * Math.hypot(px(j) - meta.x, py(j) - meta.y) / P); }
+          });
         }
-        tratto = [];
-      };
-      for (const i of celle) { tratto.push(i); if (via.has(i)) { chiudi(); tratto = [i]; } }
-      chiudi();
-    }
+        if (!da.has(meta.i)) continue;
+        lega[capo(a)] = capo(b);
+        const celle = [meta.i];
+        while (da.has(celle.at(-1))) celle.push(da.get(celle.at(-1)));
+        let tratto = [];
+        const chiudi = () => {
+          if (tratto.length > 2) {
+            const l = media(tratto.map((i, n) => via.get(i) ?? (n === 0 || n === tratto.length - 1 ? spostate.get(i) ?? posto.get(i) : null) ?? sposta(i)), 5);
+            tratto.forEach((i, n) => { if (!via.has(i)) via.set(i, l[n]); });
+            strade.push(l);
+          }
+          tratto = [];
+        };
+        for (const i of celle) { tratto.push(i); if (via.has(i)) { chiudi(); tratto = [i]; } }
+        chiudi();
+      }
+      return strade;
+    };
+    const strade = tracciaStrade(citta);
 
     // nomi
     const nome = creaNomi(caso('nomi')), cn = caso('titoli');
@@ -499,10 +506,25 @@ export const Terreno = (() => {
     for (const l of laghi) l.nome = `Lago ${nome()}`;
     if (!mondo) for (const f of fiumi.filter(f => !f.affluente).sort((a, b) => b.celle.length - a.celle.length).slice(0, 6)) if (f.celle.length > 35) f.nome = nome();
     const mari = mondo ? [1, 2, 3, 4].map(n => `${n < 4 ? 'Oceano' : 'Mare'} di ${nome()}`) : [`Mare di ${nome()}`, `Golfo di ${nome()}`];
+    const gruppi = {continenti, stati, citta, mari: mari.map(nome => ({nome})), catene, boschi, laghi, fiumi, ignote: mondo ? [{nome: 'Terre incognite'}] : []};
+    // la chiave riconosce un elemento anche dopo che ha cambiato nome o posto
+    for (const [tipo, l] of Object.entries(gruppi)) for (const e of l) if (e.nome) Object.assign(e, {tipo, originale: e.nome, chiave: `${tipo}/${e.nome}`});
 
     return {W, H, P, NX, NY, N, px, py, cella, dentro, seme, forma, titolo, campo, terra, daMare, daTerra, rilievo, fiume, portata, lago, palude, bosco, colle, stato,
-      catene, creste, fiumi, laghi, paludi, boschi, citta, stati, strade, mari, continenti, mondo, scala, ghiacci, cartiglio, rosa, nelTitolo, rumore, dettaglio, contorni};
+      ...gruppi, creste, paludi, strade, tracciaStrade, massa: i => masse.di[i], titoloOriginale: titolo, mondo, scala, ghiacci, cartiglio, rosa, nelTitolo, rumore, dettaglio, contorni};
   }
 
-  return {crea, creaCaso, contorni, Ovale, FORME, media};
+  /** Una copia della geografia con nomi e città cambiati a mano; `origine` resta quella del seme. */
+  function applica(t, modifiche = {}) {
+    if (!Object.keys(modifiche).length) return t;
+    const di = chiave => chiave && Object.hasOwn(modifiche, chiave) ? modifiche[chiave] : null;
+    const copia = e => { const m = di(e.chiave); return m ? {...e, nome: m.nome ?? e.nome, modifica: m} : e; };
+    const nuovo = {...t, origine: t, titolo: di(`titolo/${t.titolo}`)?.nome ?? t.titolo};
+    for (const tipo of TIPI) nuovo[tipo] = t[tipo].map(copia);
+    for (const c of nuovo.citta) if (c.modifica?.punto) { [c.x, c.y] = c.modifica.punto; c.i = t.cella(c.x, c.y); c.massa = t.massa(c.i); c.spostata = true; }
+    if (nuovo.citta.some(c => c.spostata)) nuovo.strade = t.tracciaStrade(nuovo.citta);
+    return nuovo;
+  }
+
+  return {crea, applica, TIPI, creaCaso, contorni, Ovale, FORME, media};
 })();

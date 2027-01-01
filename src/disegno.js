@@ -15,7 +15,8 @@ export const Disegno = (() => {
   };
   const TINTE = ['#c8553d', '#6f8f4e', '#d9a129', '#5b7f93', '#9a5f86'];
   const n1 = x => (Math.round(x * 10) / 10).toString();
-  const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+  // i caratteri che XML non ammette renderebbero illeggibile tutto il disegno
+  const esc = s => String(s).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]|[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/g, '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
   const linea = l => 'M' + l.map(p => `${n1(p[0])} ${n1(p[1])}`).join('L');
   const chiusa = l => linea(l) + 'Z';
   const ammorbidisci = l => l.map((p, i) => { const a = l[(i || l.length) - 1], b = l[(i + 1) % l.length]; return [(a[0] + 2 * p[0] + b[0]) / 4, (a[1] + 2 * p[1] + b[1]) / 4]; });
@@ -88,6 +89,272 @@ export const Disegno = (() => {
 <path d="M-18 0Q-16 8 -10 9H10Q16 7 20-4L13-1H-11L-13-6H-19Z"/><path d="M-9-2V-24M2-2V-31M12-2V-22" fill="none"/><path d="M-14-20Q-7-14-13-7H-4Q0-14-5-20ZM-4-27Q4-18-3-7H8Q12-18 7-27ZM8-19Q13-14 9-8H16Q19-14 15-19Z"/>
 <path d="M2-31l7-2-7-2M-9-24l6-1.5-6-1.5" fill="${st.rosso}"/><path d="M-14 3H15M-26 12q4-3 8 0t8 0 8 0 8 0 8 0 8 0M-19 16q4-3 8 0t8 0 8 0 8 0" fill="none" stroke-width=".7"/></g>`;
 
+  /* ---------- nomi ---------- */
+
+  const arco = (a, b, c, n = 24) => Array.from({length: n + 1}, (_, i) => {
+    const s = i / n, k = [2 * b[0] - (a[0] + c[0]) / 2, 2 * b[1] - (a[1] + c[1]) / 2];
+    return [0, 1].map(d => (1 - s) ** 2 * a[d] + 2 * s * (1 - s) * k[d] + s * s * c[d]);
+  });
+  const fascia = (l, corpo) => l.flatMap(([x, y], i) => {
+    const [a, b] = [l[Math.max(0, i - 1)], l[Math.min(l.length - 1, i + 1)]], m = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = (b[1] - a[1]) / m, ny = -(b[0] - a[0]) / m;
+    return [-.15, .15, .45, .8].map(k => [x + nx * k * corpo, y + ny * k * corpo]);
+  });
+
+  /** Le celle già occupate e il costo di scrivere su quelle libere. */
+  function creaPosti(t, antica) {
+    const {N, P, cella} = t, occupato = new Uint8Array(N), peso = new Float32Array(N);
+    const segna = (x, y, k) => { const i = cella(x, y); peso[i] = Math.max(peso[i], k); };
+    for (let i = 0; i < N; i++) peso[i] = (t.rilievo[i] > .2 ? 3 : t.rilievo[i] > .1 ? .6 : 0) + (t.bosco[i] ? .25 : 0) + (t.terra(i) ? t.daMare[i] < 6 ? 2 : 0 : t.daTerra[i] < 6 ? 1.5 : 0);
+    for (const l of t.strade) for (const p of l) segna(...p, .7);
+    for (const f of t.fiumi) for (const p of f.punti) segna(p[0], p[1], 1);
+    const occupa = punti => { for (const [x, y] of punti) occupato[cella(x, y)] = 1; };
+    const riquadro = (x, y, w, h) => { const l = []; for (let b = y; b < y + h + P; b += P) for (let a = x; a < x + w + P; a += P) l.push([Math.min(a, x + w), Math.min(b, y + h)]); return l; };
+    const costo = (punti, extra) => {
+      let s = 0;
+      for (const [x, y] of punti) {
+        if (!t.dentro(x, y, 22)) return Infinity;
+        const i = cella(x, y);
+        if (occupato[i]) return Infinity;
+        s += peso[i] + (extra ? extra(i) : 0);
+      }
+      return s / punti.length;
+    };
+    occupa(riquadro(t.cartiglio.x, t.cartiglio.y, t.cartiglio.w, t.cartiglio.h));
+    occupa(riquadro(t.rosa.x - t.rosa.r, t.rosa.y - t.rosa.r * 1.4, t.rosa.r * 2, t.rosa.r * 2.4));
+    for (const c of t.citta) occupa(antica && c.rango < 2 ? riquadro(c.x - 9, c.y - (c.rango ? 14 : 18), 18, c.rango ? 16 : 20) : riquadro(c.x - 4, c.y - 4, 8, 8));
+    return {peso, occupa, riquadro, costo, libero: (x, y) => !occupato[cella(x, y)]};
+  }
+
+  /* Una scritta è un testo dritto {x, y, w} (y è la linea di base), su più righe {x, y, w, righe} con x al centro,
+     oppure curvo {g}, dove g sono i punti della linea di base da sinistra a destra. */
+  const testoDi = (e, antica) => e.tipo === 'stati' || e.tipo === 'continenti' || e.tipo === 'mari' && antica ? e.nome.toUpperCase() : e.nome;
+  const corpoCitta = (c, mondo) => (mondo ? [12, 10] : [15, 12.5, 11])[c.rango];
+  const centroScritta = s => s.g ? s.g[s.g.length >> 1] : s.righe ? [s.x, s.y] : [s.x + s.w / 2, s.y];
+  const areaScritta = (s, {riquadro}) => s.g ? fascia(s.g, s.corpo)
+    : s.righe ? riquadro(s.x - s.w / 2 - 2, s.y - s.corpo * .8 - 2, s.w + 4, s.corpo * (s.righe.length * 1.05 - .2) + 5)
+      : riquadro(s.x - 2, s.y - s.corpo * .8, s.w + 4, s.corpo * .8 + 3);
+
+  /** La stessa scritta con il centro in un altro punto. */
+  function porta(s, [X, Y]) {
+    const [a, b] = centroScritta(s), dx = X - a, dy = Y - b;
+    return s.g ? {...s, g: s.g.map(p => [p[0] + dx, p[1] + dy])} : {...s, x: s.x + dx, y: s.y + dy};
+  }
+
+  /** Cambia il testo lasciando la scritta al suo posto: dalla parte della città, oppure centrata. */
+  function rinomina(s, testo) {
+    const lungo = t => larghezza(t, s.corpo, s.spazio);
+    if (s.g) {
+      const f = lungo(testo) / (lungo(s.testo) || 1), c = centroScritta(s);
+      return {...s, testo, g: s.g.map(p => [c[0] + (p[0] - c[0]) * f, c[1] + (p[1] - c[1]) * f])};
+    }
+    if (s.righe) {
+      const spazi = [...testo.matchAll(/ /g)].map(m => m.index).sort((a, b) => Math.abs(a - testo.length / 2) - Math.abs(b - testo.length / 2));
+      const righe = s.righe.length > 1 && spazi.length ? [testo.slice(0, spazi[0]), testo.slice(spazi[0] + 1)] : [testo];
+      return {...s, testo, righe, w: Math.max(...righe.map(lungo))};
+    }
+    const w = lungo(testo);
+    return {...s, testo, w, x: s.x + (s.allinea === 'fine' ? s.w - w : s.allinea === 'inizio' ? 0 : (s.w - w) / 2)};
+  }
+
+  /** Cerca il posto migliore attorno a una città; null se non c'è. */
+  function scriviCitta(c, posti, antica, mondo) {
+    const corpo = corpoCitta(c, mondo), w = larghezza(c.nome, corpo), h = corpo * .75, d = antica && c.rango < 2 ? 11 : 7, su = antica && c.rango < 2 ? 20 : 8;
+    const p = [[c.x + d, c.y + h / 2], [c.x - d - w, c.y + h / 2], [c.x - w / 2, c.y - su], [c.x - w / 2, c.y + h + 7], [c.x + d - 2, c.y - 5], [c.x + d - 2, c.y + h + 4], [c.x - d + 2 - w, c.y - 5], [c.x - d + 2 - w, c.y + h + 4]]
+      .map(([x, y], i) => ({x, y, i, k: posti.costo(posti.riquadro(x, y - h, w, h + 2)) + i * .06})).sort((a, b) => a.k - b.k)[0];
+    if (p.k === Infinity) return null;
+    posti.occupa(posti.riquadro(p.x, p.y - h, w, h + 2));
+    return {chiave: c.chiave, tipo: c.tipo, rango: c.rango, testo: c.nome, x: p.x, y: p.y, w, corpo, spazio: 0, allinea: p.i === 2 || p.i === 3 ? 'centro' : p.i === 1 || p.i > 5 ? 'fine' : 'inizio'};
+  }
+
+  /** Scritta senza un posto trovato dal programma: la colloca l'autore, e parte da un punto vicino all'elemento. */
+  function scrittaLibera(e, t, antica) {
+    const testo = testoDi(e, antica), corpo = e.tipo === 'citta' ? corpoCitta(e, t.mondo) : {stati: t.mondo ? 10.5 : 17, continenti: 16, mari: 14, catene: 12, boschi: 12.5, laghi: 11, fiumi: 11.5, ignote: 13}[e.tipo];
+    const spazio = e.tipo === 'citta' || e.tipo === 'laghi' ? 0 : e.tipo === 'stati' || e.tipo === 'continenti' ? corpo * (antica ? .22 : .32) : 1;
+    return {chiave: e.chiave, tipo: e.tipo, rango: e.rango, testo, x: 0, y: 0, w: larghezza(testo, corpo, spazio), corpo, spazio, allinea: 'centro'};
+  }
+  function vicino(e, t) {
+    const celle = e.celle, meta = l => l[l.length >> 1];
+    const p = e.tipo === 'citta' ? [e.x, e.y - 12] : e.tipo === 'stati' ? [e.capitale.x, e.capitale.y + 26] : e.tipo === 'catene' ? [meta(e.linea).x, meta(e.linea).y + 30]
+      : e.tipo === 'laghi' ? [e.x, e.y + e.r + 9] : e.tipo === 'fiumi' ? meta(e.punti) : celle ? [t.px(meta(celle)), t.py(meta(celle))] : [t.W / 2, t.H / 2];
+    return [Math.max(60, Math.min(t.W - 60, p[0])), Math.max(30, Math.min(t.H - 30, p[1]))];
+  }
+
+  function trovaNave(t, {costo, riquadro}) {
+    let posto = null;
+    for (let y = 70; y < t.H - 50; y += 14) for (let x = 60; x < t.W - 60; x += 14) {
+      const d = Math.min(t.daTerra[t.cella(x, y)], 120);
+      if (posto && d <= posto.d) continue;
+      if (costo(riquadro(x - 30, y - 38, 58, 58), i => t.terra(i) ? 99 : 0) < .05) posto = {x, y, d};
+    }
+    return posto;
+  }
+
+  /** Dispone i nomi della geografia del seme. Le modifiche a mano partono da qui, così le altre scritte restano ferme. */
+  const disposizioni = new WeakMap();
+  function disponi(t, antica) {
+    const fatte = disposizioni.get(t) ?? disposizioni.set(t, {}).get(t);
+    return fatte[antica] ??= disponiOra(t, antica);
+  }
+  function disponiOra(t, antica) {
+    const {W, H, px, py, cella, mondo} = t, posti = creaPosti(t, antica), {peso, occupa, riquadro, costo} = posti, scritte = new Map(), fisse = [];
+    const metti = (e, s) => { scritte.set(e.chiave, {chiave: e.chiave, tipo: e.tipo, testo: testoDi(e, antica), allinea: 'centro', ...s}); };
+    const nomina = c => { const s = scriviCitta(c, posti, antica, mondo); if (s) scritte.set(c.chiave, s); };
+    t.citta.filter(c => !c.rango).forEach(nomina);
+
+    /** Nome disteso su un'area: cerca il punto con meno ostacoli fra le celle che `vale` accetta. */
+    const nomeAmpio = (e, corpi, passo, vale, rif) => {
+      const testo = testoDi(e, antica);
+      let meglio = null;
+      for (const corpo of corpi) {
+        const spazio = corpo * (antica ? .22 : .32), w = larghezza(testo, corpo, spazio), h = corpo * .8;
+        for (let y = 50; y < H - 30; y += passo[1]) for (let x = 30; x < W - w - 30; x += passo[0]) {
+          const m = cella(x + w / 2, y - h / 2);
+          if (!vale(m) || !t.terra(m)) continue;
+          const k = costo(riquadro(x - 4, y - h - 2, w + 4, h + 6), i => !t.terra(i) ? 2.5 : (!vale(i) ? 1.6 : 0) + (peso[i] >= .7 ? 3 : 0)) + Math.hypot(x + w / 2 - rif.x, y - rif.y) / 900;
+          if (!meglio || k < meglio.k) meglio = {k, x, y, w, h, corpo, spazio};
+        }
+        if (meglio && meglio.k < .75) break;
+      }
+      if (!meglio || meglio.k === Infinity) return;
+      const {x, y, w, h, corpo, spazio} = meglio;
+      occupa(riquadro(x - 4, y - h - 2, w + 4, h + 6));
+      metti(e, {x, y, w, corpo, spazio});
+    };
+    for (const c of t.continenti) {
+      const sue = new Set(c.celle), m = c.celle.reduce((a, i) => [a[0] + px(i) / c.celle.length, a[1] + py(i) / c.celle.length], [0, 0]);
+      nomeAmpio(c, [27, 23, 19, 16], [8, 8], i => sue.has(i), {x: m[0], y: m[1]});
+    }
+    t.stati.forEach((s, n) => nomeAmpio(s, mondo ? [12, 10.5] : [25, 21, 17], mondo ? [8, 6] : [12, 10], i => t.stato[i] === n, s.capitale));
+    // catene montuose, lungo il fianco più libero
+    for (const c of t.catene) {
+      if (!c.nome) continue;
+      let l = c.linea;
+      if (l[0].x > l.at(-1).x) l = [...l].reverse();
+      let meglio = null;
+      for (const corpo of [17, 14, 12]) {
+        const w = larghezza(c.nome, corpo, 1.5), passi = Math.ceil(w * 1.06 / 5);
+        for (let da = 0; da + Math.min(passi, l.length - 1) < l.length; da += 4) {
+          const a = l[da], b = l[Math.min(l.length - 1, da + passi)], d = Math.hypot(b.x - a.x, b.y - a.y), dir = [(b.x - a.x) / d, (b.y - a.y) / d];
+          const mezzo = l[Math.min(l.length - 1, da + Math.round(passi / 2))], freccia = (mezzo.x - (a.x + b.x) / 2) * -dir[1] + (mezzo.y - (a.y + b.y) / 2) * dir[0];
+          const cx = (a.x + b.x) / 2, cy = (a.y + b.y) / 2, arcuato = Math.max(-w * .16, Math.min(w * .16, freccia));
+          for (const scarto of [26, 33, 41, -28, -36, -46]) {
+            const q = scarto > 0 ? scarto + corpo * .7 : scarto, O = [cx - dir[1] * q, cy + dir[0] * q];
+            const g = arco([O[0] - dir[0] * w * .53, O[1] - dir[1] * w * .53], [O[0] - dir[1] * arcuato, O[1] + dir[0] * arcuato], [O[0] + dir[0] * w * .53, O[1] + dir[1] * w * .53]);
+            const k = costo(fascia(g, corpo), i => t.terra(i) ? 0 : .5) + Math.abs(dir[1]) * .15 + Math.abs(scarto) / 400;
+            if (!meglio || k < meglio.k) meglio = {k, g, corpo};
+          }
+        }
+        if (meglio && meglio.k < .8) break;
+      }
+      if (!meglio || meglio.k === Infinity) continue;
+      occupa(fascia(meglio.g, meglio.corpo));
+      metti(c, {g: meglio.g, corpo: meglio.corpo, spazio: 1.5});
+    }
+    t.citta.filter(c => c.rango).forEach(nomina);
+    const fatti = [];
+    t.mari.forEach((m, n) => {
+      const testo = testoDi(m, antica);
+      let meglio = null;
+      for (const corpo of mondo ? [24, 21, 18, 15, 12.5] : n ? [20, 17, 14] : [34, 29, 24, 20, 16]) {
+        const spazio = corpo * .18, w = larghezza(testo, corpo, spazio) * 1.04;
+        for (let y = 60; y < H - 40; y += 12) for (let x = 30; x < W - w - 30; x += 14) {
+          const g = arco([x, y], [x + w / 2, y - w * .05], [x + w, y]), k = costo(fascia(g, corpo), i => t.terra(i) ? 99 : Math.max(0, 1 - t.daTerra[i] / 40));
+          if (k < .35 && fatti.every(q => Math.hypot(x + w / 2 - q[0], y - q[1]) > (mondo ? 250 : 380)) && (!meglio || k < meglio.k)) meglio = {k, g, corpo, spazio};
+        }
+        if (meglio) break;
+      }
+      if (!meglio) return;
+      fatti.push(meglio.g[12]);
+      occupa(fascia(meglio.g, meglio.corpo));
+      metti(m, {g: meglio.g, corpo: meglio.corpo, spazio: meglio.spazio});
+    });
+    for (const b of t.boschi) {
+      const suoi = new Set(b.celle), [nome, resto] = b.nome.split(' di ');
+      let meglio = null;
+      for (const corpo of [15, 12.5]) for (const righe of [[b.nome], [nome, 'di ' + resto]]) {
+        const w = Math.max(...righe.map(x => larghezza(x, corpo, .5))), h = corpo * (righe.length * 1.05 - .2);
+        for (let n = 0; n < b.celle.length; n += 7) {
+          const x = px(b.celle[n]) - w / 2, y = py(b.celle[n]) - h / 2, k = costo(riquadro(x - 2, y - 2, w + 4, h + 5), i => suoi.has(i) ? -.25 : .5) + (15 - corpo) * .05;
+          if (!meglio || k < meglio.k) meglio = {k, x, y, w, h, corpo, righe};
+        }
+      }
+      if (!meglio || meglio.k === Infinity || meglio.k > 1.6) continue;
+      const {x, y, w, h, corpo, righe} = meglio;
+      occupa(riquadro(x - 2, y - 2, w + 4, h + 5));
+      metti(b, {x: x + w / 2, y: y + corpo * .8, w, corpo, spazio: .5, righe});
+    }
+    for (const l of t.laghi) {
+      const w = larghezza(l.nome, 11), p = [[l.x - w / 2, l.y + l.r + 9], [l.x - w / 2, l.y - l.r - 3], [l.x + l.r + 4, l.y + 4], [l.x - l.r - 4 - w, l.y + 4]]
+        .map(([x, y], i) => ({x, y, i, k: costo(riquadro(x, y - 8, w, 10))})).sort((a, b) => a.k - b.k)[0];
+      if (p.k > 1.5) continue;
+      occupa(riquadro(p.x, p.y - 8, w, 10));
+      metti(l, {x: p.x, y: p.y, w, corpo: 11, spazio: 0, allinea: ['centro', 'centro', 'inizio', 'fine'][p.i]});
+    }
+    for (const f of t.fiumi.filter(f => f.nome)) {
+      const liscio = T.media(f.punti.map(p => [p[0], p[1]]), 12), corpo = 11.5, w = larghezza(f.nome, corpo, 1.5), n = Math.ceil(w * 1.1 / 4.6);
+      let meglio = null;
+      for (let da = 2; da + n < liscio.length; da += 3) {
+        const l = [liscio[da], liscio[da + (n >> 1)], liscio[da + n]];
+        if (l[0][0] > l[2][0]) l.reverse();
+        const d = Math.hypot(l[2][0] - l[0][0], l[2][1] - l[0][1]);
+        if (d < w * .98) continue;
+        const nx = (l[2][1] - l[0][1]) / d, ny = -(l[2][0] - l[0][0]) / d;
+        for (const q of [6, -15]) {
+          const g = arco(...l.map(p => [p[0] + nx * q, p[1] + ny * q])), k = costo(fascia(g, corpo)) + Math.abs(nx) * .2;
+          if (!meglio || k < meglio.k) meglio = {k, g};
+        }
+      }
+      if (!meglio || meglio.k > 1.2) continue;
+      occupa(fascia(meglio.g, corpo));
+      metti(f, {g: meglio.g, corpo, spazio: 1.5});
+    }
+    if (mondo) {
+      // nomi dei circoli, sul mare e vicino al bordo; terre ignote sul ghiaccio australe
+      for (const [testo, lat] of [['Circolo boreale', 66.6], ['Tropico boreale', 23.4], ['Equatore', 0], ['Tropico australe', -23.4], ['Circolo australe', -66.6]]) {
+        const w = larghezza(testo, 9, .6), y = O.punto(lat * RAD, 0)[1] - 3, a = O.punto(lat * RAD, -Math.PI)[0];
+        let meglio = null;
+        for (let x = a + 24; x < W - a - w - 24; x += 6) {
+          const k = costo(riquadro(x, y - 7, w, 9), i => t.terra(i) ? 3 : 0) + Math.min(x - a, W - a - w - x) / 900;
+          if (!meglio || k < meglio.k) meglio = {k, x};
+        }
+        if (meglio && meglio.k < 1) { occupa(riquadro(meglio.x, y - 7, w, 9)); fisse.push({tipo: 'reticolo', testo, x: meglio.x, y, w, corpo: 9, spazio: .6}); }
+      }
+      for (const e of t.ignote) {
+        const w = larghezza(e.nome, 13, 3);
+        let meglio = null;
+        for (let y = O.cy + O.B - 26; y > O.cy + O.B - 60; y -= 4) for (let x = O.cx - O.B; x < O.cx + O.B - w; x += 10) {
+          const k = costo(riquadro(x, y - 11, w, 14), i => t.ghiacci[i] > 0 ? 0 : 3) + Math.abs(x + w / 2 - O.cx) / 2000;
+          if (k < .5 && (!meglio || k < meglio.k)) meglio = {k, x, y};
+        }
+        if (meglio) metti(e, {x: meglio.x, y: meglio.y, w, corpo: 13, spazio: 3});
+      }
+    }
+    return {scritte, fisse, nave: antica && trovaNave(t, posti)};
+  }
+
+  /** Applica alla disposizione del seme nomi e posti cambiati a mano. */
+  function sistema(t, base, posti, antica) {
+    const scritte = [], cerca = [];
+    for (const e of T.TIPI.flatMap(tipo => t[tipo])) {
+      if (!e.chiave || !e.nome.trim()) continue;
+      const dove = e.modifica?.scritta, di = base.scritte.get(e.chiave), testo = testoDi(e, antica);
+      if (e.tipo === 'citta' && !dove && (e.spostata || !di)) { cerca.push(e); continue; }
+      if (!di && !dove) continue;
+      let s = di ?? scrittaLibera(e, t, antica);
+      if (testo !== s.testo) s = rinomina(s, testo);
+      if (dove) s = porta(s, e.tipo === 'citta' ? [e.x + dove[0], e.y + dove[1]] : dove);
+      scritte.push(s);
+      posti.occupa(areaScritta(s, posti));
+    }
+    for (const s of base.fisse) { scritte.push(s); posti.occupa(areaScritta(s, posti)); }
+    for (const c of cerca) {
+      // una città spostata a mano tiene il suo nome anche dove non c'è spazio
+      const s = scriviCitta(c, posti, antica, t.mondo) ?? (c.spostata ? scrittaLibera(c, t, antica) : null);
+      if (s) scritte.push(s.x || s.y ? s : porta(s, [c.x + 11 + s.w / 2, c.y + 4]));
+    }
+    return scritte;
+  }
+
   /* ---------- planisfero ---------- */
 
   const W0 = 1200, RAD = Math.PI / 180, O = T.Ovale;
@@ -139,199 +406,33 @@ export const Disegno = (() => {
   /* ---------- mappa ---------- */
 
 
+  /** Disegna `t`, che può venire da Terreno.applica. `elementi` descrive ciò che ha un nome e dove si trova. */
   function disegna(t, stile, opzioni = {}) {
     const st = STILI[stile], antica = stile === 'antica', {W, H, P, N, px, py, cella} = t, r = T.creaCaso(`${t.seme}/${stile}`);
-    const nomi = opzioni.nomi !== false, statistica = {senzaPosto: []};
+    const nomi = opzioni.nomi !== false, mano = (x, y) => T.creaCaso(`${stile}/${n1(x)}/${n1(y)}`); // ogni figura ha il suo tratto, che non cambia se cambiano le altre
     const coste = t.contorni(t.campo).map(ammorbidisci), terra = coste.map(chiusa).join('');
     const sotto = [], sopra = [], defs = [], {mondo, scala: sc} = t;
     if (mondo) defs.push(`<clipPath id="ovale-${stile}"><path d="${ovale(0)}"/></clipPath>`);
 
-    /* ----- posto per i nomi: una griglia delle celle già occupate ----- */
-    const occupato = new Uint8Array(N), peso = new Float32Array(N), segna = (x, y, m, k) => {
-      for (let b = -m; b <= m; b += P) for (let a = -m; a <= m; a += P) { const i = cella(x + a, y + b); peso[i] = Math.max(peso[i], k); }
-    };
-    for (let i = 0; i < N; i++) peso[i] = (t.rilievo[i] > .2 ? 3 : t.rilievo[i] > .1 ? .6 : 0) + (t.bosco[i] ? .25 : 0) + (t.terra(i) ? t.daMare[i] < 6 ? 2 : 0 : t.daTerra[i] < 6 ? 1.5 : 0);
-    for (const l of t.strade) for (const p of l) segna(...p, 0, .7);
-    for (const f of t.fiumi) for (const p of f.punti) segna(p[0], p[1], 0, 1);
-    const occupa = punti => { for (const [x, y] of punti) occupato[cella(x, y)] = 1; };
-    const riquadro = (x, y, w, h) => { const l = []; for (let b = y; b < y + h + P; b += P) for (let a = x; a < x + w + P; a += P) l.push([Math.min(a, x + w), Math.min(b, y + h)]); return l; };
-    const costo = (punti, extra) => {
-      let s = 0;
-      for (const [x, y] of punti) {
-        if (!t.dentro(x, y, 22)) return Infinity;
-        const i = cella(x, y);
-        if (occupato[i]) return Infinity;
-        s += peso[i] + (extra ? extra(i) : 0);
-      }
-      return s / punti.length;
-    };
-    occupa(riquadro(t.cartiglio.x, t.cartiglio.y, t.cartiglio.w, t.cartiglio.h));
-    occupa(riquadro(t.rosa.x - t.rosa.r, t.rosa.y - t.rosa.r * 1.4, t.rosa.r * 2, t.rosa.r * 2.4));
-    for (const c of t.citta) occupa(antica && c.rango < 2 ? riquadro(c.x - 9, c.y - (c.rango ? 14 : 18), 18, c.rango ? 16 : 20) : riquadro(c.x - 4, c.y - 4, 8, 8));
-
-    const scritte = [];
-    let curve = 0;
+    /* ----- nomi ----- */
+    const posti = creaPosti(t, antica), base = disponi(t.origine ?? t, antica), {costo, riquadro, libero} = posti, scritte = nomi ? sistema(t, base, posti, antica) : [];
     const alone = antica ? `stroke="${st.carta}" stroke-opacity=".75"` : `stroke="${st.carta}"`;
-    const scrivi = (testo, x, y, corpo, attributi = '') => scritte.push(`<text x="${n1(x)}" y="${n1(y)}" font-size="${corpo}" ${alone} stroke-width="${n1(2 + corpo * .09)}" ${attributi}>${esc(testo)}</text>`);
-    /** Scrive lungo una curva; i punti vanno da sinistra a destra. */
-    const scriviCurvo = (testo, l, corpo, spazio, attributi = '') => {
-      const id = `via-${stile}-${curve++}`, [a, b, c] = [l[0], l[l.length >> 1], l.at(-1)];
-      const k = [2 * b[0] - (a[0] + c[0]) / 2, 2 * b[1] - (a[1] + c[1]) / 2];
-      defs.push(`<path id="${id}" d="M${n1(a[0])} ${n1(a[1])}Q${n1(k[0])} ${n1(k[1])} ${n1(c[0])} ${n1(c[1])}"/>`);
-      scritte.push(`<text font-size="${corpo}" letter-spacing="${n1(spazio)}" ${alone} stroke-width="${n1(2 + corpo * .09)}" ${attributi}><textPath href="#${id}" startOffset="50%" text-anchor="middle">${esc(testo)}</textPath></text>`);
-    };
-    const arco = (a, b, c, n = 24) => Array.from({length: n + 1}, (_, i) => {
-      const s = i / n, k = [2 * b[0] - (a[0] + c[0]) / 2, 2 * b[1] - (a[1] + c[1]) / 2];
-      return [0, 1].map(d => (1 - s) ** 2 * a[d] + 2 * s * (1 - s) * k[d] + s * s * c[d]);
+    const testi = scritte.map((s, n) => {
+      const rosso = s.tipo === 'continenti' || s.tipo === 'stati' && !mondo, dritto = s.tipo === 'citta' || s.tipo === 'stati' || s.tipo === 'continenti';
+      const attributi = `${s.chiave ? `data-k="${esc(s.chiave)}" ` : ''}font-size="${s.corpo}" ${alone} stroke-width="${n1(2 + s.corpo * .09)}"${s.spazio ? ` letter-spacing="${n1(s.spazio)}"` : ''}${rosso ? ` fill="${st.rosso}"` : s.tipo === 'fiumi' && antica ? ' fill="#3f5a66"' : ''}${dritto ? '' : ' font-style="italic"'}${s.rango === 0 ? ' font-weight="bold"' : ''}`;
+      if (s.righe) return `<text ${attributi} text-anchor="middle">${s.righe.map((riga, i) => `<tspan x="${n1(s.x)}" y="${n1(s.y + i * s.corpo * 1.05)}">${esc(riga)}</tspan>`).join('')}</text>`;
+      if (!s.g) return `<text x="${n1(s.x)}" y="${n1(s.y)}" ${attributi}>${esc(s.testo)}</text>`;
+      const id = `via-${stile}-${n}`, a = s.g[0], b = centroScritta(s), c = s.g.at(-1);
+      defs.push(`<path id="${id}" d="M${n1(a[0])} ${n1(a[1])}Q${n1(2 * b[0] - (a[0] + c[0]) / 2)} ${n1(2 * b[1] - (a[1] + c[1]) / 2)} ${n1(c[0])} ${n1(c[1])}"/>`);
+      return `<text ${attributi}><textPath href="#${id}" startOffset="50%" text-anchor="middle">${esc(s.testo)}</textPath></text>`;
     });
-    const fascia = (l, corpo) => l.flatMap(([x, y], i) => {
-      const [a, b] = [l[Math.max(0, i - 1)], l[Math.min(l.length - 1, i + 1)]], m = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = (b[1] - a[1]) / m, ny = -(b[0] - a[0]) / m;
-      return [-.15, .15, .45, .8].map(k => [x + nx * k * corpo, y + ny * k * corpo]);
+    const poste = new Map(scritte.filter(s => s.chiave).map(s => [s.chiave, s]));
+    const elementi = T.TIPI.flatMap(tipo => t[tipo]).filter(e => e.chiave).map(e => {
+      const i = e.tipo === 'citta' ? e.i : -1;
+      return {chiave: e.chiave, tipo: e.tipo, nome: e.nome, originale: e.originale, centro: poste.has(e.chiave) ? centroScritta(poste.get(e.chiave)) : null, vicino: vicino(e, t),
+        punto: i < 0 ? null : [e.x, e.y], avviso: i < 0 ? null : !t.terra(i) ? 'mare' : t.lago[i] ? 'lago' : null};
     });
-
-    const nomina = c => {
-      const corpo = (mondo ? [12, 10] : [15, 12.5, 11])[c.rango], w = larghezza(c.nome, corpo), h = corpo * .75, d = antica && c.rango < 2 ? 11 : 7, su = antica && c.rango < 2 ? 20 : 8;
-      const posti = [[c.x + d, c.y + h / 2], [c.x - d - w, c.y + h / 2], [c.x - w / 2, c.y - su], [c.x - w / 2, c.y + h + 7], [c.x + d - 2, c.y - 5], [c.x + d - 2, c.y + h + 4], [c.x - d + 2 - w, c.y - 5], [c.x - d + 2 - w, c.y + h + 4]]
-        .map(([x, y], i) => ({x, y, k: costo(riquadro(x, y - h, w, h + 2)) + i * .06})).sort((a, b) => a.k - b.k);
-      const p = posti[0];
-      if (p.k === Infinity) return statistica.senzaPosto.push(c.nome);
-      occupa(riquadro(p.x, p.y - h, w, h + 2));
-      scrivi(c.nome, p.x, p.y, corpo, c.rango ? '' : 'font-weight="bold"');
-    };
-
-    if (nomi) {
-      t.citta.filter(c => !c.rango).forEach(nomina);
-      /** Nome disteso su un'area: cerca il punto con meno ostacoli fra le celle che `vale` accetta. */
-      const nomeAmpio = (nome, corpi, passo, vale, rif, attributi) => {
-        const testo = nome.toUpperCase();
-        let meglio = null;
-        for (const corpo of corpi) {
-          const spazio = corpo * (antica ? .22 : .32), w = larghezza(testo, corpo, spazio), h = corpo * .8;
-          for (let y = 50; y < H - 30; y += passo[1]) for (let x = 30; x < W - w - 30; x += passo[0]) {
-            const m = cella(x + w / 2, y - h / 2);
-            if (!vale(m) || !t.terra(m)) continue;
-            const k = costo(riquadro(x - 4, y - h - 2, w + 4, h + 6), i => !t.terra(i) ? 2.5 : (!vale(i) ? 1.6 : 0) + (peso[i] >= .7 ? 3 : 0)) + Math.hypot(x + w / 2 - rif.x, y - rif.y) / 900;
-            if (!meglio || k < meglio.k) meglio = {k, x, y, w, h, corpo, spazio};
-          }
-          if (meglio && meglio.k < .75) break;
-        }
-        if (!meglio || meglio.k === Infinity) return statistica.senzaPosto.push(nome);
-        const {x, y, w, h, corpo, spazio} = meglio;
-        occupa(riquadro(x - 4, y - h - 2, w + 4, h + 6));
-        scrivi(testo, x, y, corpo, `letter-spacing="${n1(spazio)}"${attributi}`);
-      };
-      const rosso = ` fill="${st.rosso}"`;
-      for (const c of t.continenti) {
-        const sue = new Set(c.celle), m = c.celle.reduce((a, i) => [a[0] + px(i) / c.celle.length, a[1] + py(i) / c.celle.length], [0, 0]);
-        nomeAmpio(c.nome, [27, 23, 19, 16], [8, 8], i => sue.has(i), {x: m[0], y: m[1]}, rosso);
-      }
-      t.stati.forEach((s, n) => nomeAmpio(s.nome, mondo ? [12, 10.5] : [25, 21, 17], mondo ? [8, 6] : [12, 10], i => t.stato[i] === n, s.capitale, mondo ? '' : rosso));
-      // catene montuose, lungo il fianco più libero
-      if (!mondo) for (const c of t.catene) {
-        let l = c.linea;
-        const inverti = l[0].x > l.at(-1).x;
-        if (inverti) l = [...l].reverse();
-        let meglio = null;
-        for (const corpo of [17, 14, 12]) {
-          const w = larghezza(c.nome, corpo, 1.5), passi = Math.ceil(w * 1.06 / 5);
-          for (let da = 0; da + Math.min(passi, l.length - 1) < l.length; da += 4) {
-            const a = l[da], b = l[Math.min(l.length - 1, da + passi)], d = Math.hypot(b.x - a.x, b.y - a.y), dir = [(b.x - a.x) / d, (b.y - a.y) / d];
-            const mezzo = l[Math.min(l.length - 1, da + Math.round(passi / 2))], freccia = (mezzo.x - (a.x + b.x) / 2) * -dir[1] + (mezzo.y - (a.y + b.y) / 2) * dir[0];
-            const cx = (a.x + b.x) / 2, cy = (a.y + b.y) / 2, arcuato = Math.max(-w * .16, Math.min(w * .16, freccia));
-            for (const scarto of [26, 33, 41, -28, -36, -46]) {
-              const q = scarto > 0 ? scarto + corpo * .7 : scarto, O = [cx - dir[1] * q, cy + dir[0] * q];
-              const g = arco([O[0] - dir[0] * w * .53, O[1] - dir[1] * w * .53], [O[0] - dir[1] * arcuato, O[1] + dir[0] * arcuato], [O[0] + dir[0] * w * .53, O[1] + dir[1] * w * .53]);
-              const k = costo(fascia(g, corpo), i => t.terra(i) ? 0 : .5) + Math.abs(dir[1]) * .15 + Math.abs(scarto) / 400;
-              if (!meglio || k < meglio.k) meglio = {k, g, corpo};
-            }
-          }
-          if (meglio && meglio.k < .8) break;
-        }
-        if (!meglio || meglio.k === Infinity) { statistica.senzaPosto.push(c.nome); continue; }
-        occupa(fascia(meglio.g, meglio.corpo));
-        scriviCurvo(c.nome, meglio.g, meglio.corpo, 1.5, 'font-style="italic"');
-      }
-      // centri abitati
-      t.citta.filter(c => c.rango).forEach(nomina);
-      // mari
-      const fatti = [];
-      t.mari.forEach((m, n) => {
-        const testo = antica ? m.toUpperCase() : m;
-        let meglio = null;
-        for (const corpo of mondo ? [24, 21, 18, 15, 12.5] : n ? [20, 17, 14] : [34, 29, 24, 20, 16]) {
-          const spazio = corpo * .18, w = larghezza(testo, corpo, spazio) * 1.04;
-          for (let y = 60; y < H - 40; y += 12) for (let x = 30; x < W - w - 30; x += 14) {
-            const g = arco([x, y], [x + w / 2, y - w * .05], [x + w, y]), k = costo(fascia(g, corpo), i => t.terra(i) ? 99 : Math.max(0, 1 - t.daTerra[i] / 40));
-            if (k < .35 && fatti.every(q => Math.hypot(x + w / 2 - q[0], y - q[1]) > (mondo ? 250 : 380)) && (!meglio || k < meglio.k)) meglio = {k, g, corpo, spazio};
-          }
-          if (meglio) break;
-        }
-        if (!meglio) return n || statistica.senzaPosto.push(m);
-        fatti.push(meglio.g[12]);
-        occupa(fascia(meglio.g, meglio.corpo));
-        scriviCurvo(testo, meglio.g, meglio.corpo, meglio.spazio, 'font-style="italic"');
-      });
-      // boschi e laghi
-      for (const b of t.boschi) {
-        const suoi = new Set(b.celle), [nome, resto] = b.nome.split(' di ');
-        let meglio = null;
-        for (const corpo of [15, 12.5]) for (const righe of [[b.nome], [nome, 'di ' + resto]]) {
-          const w = Math.max(...righe.map(x => larghezza(x, corpo, .5))), h = corpo * (righe.length * 1.05 - .2);
-          for (let n = 0; n < b.celle.length; n += 7) {
-            const x = px(b.celle[n]) - w / 2, y = py(b.celle[n]) - h / 2, k = costo(riquadro(x - 2, y - 2, w + 4, h + 5), i => suoi.has(i) ? -.25 : .5) + (15 - corpo) * .05;
-            if (!meglio || k < meglio.k) meglio = {k, x, y, w, h, corpo, righe};
-          }
-        }
-        if (!meglio || meglio.k === Infinity || meglio.k > 1.6) { statistica.senzaPosto.push(b.nome); continue; }
-        occupa(riquadro(meglio.x - 2, meglio.y - 2, meglio.w + 4, meglio.h + 5));
-        meglio.righe.forEach((riga, i) => scrivi(riga, meglio.x + meglio.w / 2, meglio.y + meglio.corpo * (.8 + i * 1.05), meglio.corpo, 'text-anchor="middle" font-style="italic" letter-spacing=".5"'));
-      }
-      for (const l of t.laghi) {
-        const w = larghezza(l.nome, 11), posti = [[l.x - w / 2, l.y + l.r + 9], [l.x - w / 2, l.y - l.r - 3], [l.x + l.r + 4, l.y + 4], [l.x - l.r - 4 - w, l.y + 4]].map(([x, y]) => ({x, y, k: costo(riquadro(x, y - 8, w, 10))})).sort((a, b) => a.k - b.k);
-        if (posti[0].k > 1.5) { statistica.senzaPosto.push(l.nome); continue; }
-        occupa(riquadro(posti[0].x, posti[0].y - 8, w, 10));
-        scrivi(l.nome, posti[0].x, posti[0].y, 11, 'font-style="italic"');
-      }
-      // fiumi
-      for (const f of t.fiumi.filter(f => f.nome)) {
-        const liscio = T.media(f.punti.map(p => [p[0], p[1]]), 12), corpo = 11.5, w = larghezza(f.nome, corpo, 1.5), n = Math.ceil(w * 1.1 / 4.6);
-        let meglio = null;
-        for (let da = 2; da + n < liscio.length; da += 3) {
-          let l = [liscio[da], liscio[da + (n >> 1)], liscio[da + n]];
-          if (l[0][0] > l[2][0]) l.reverse();
-          const d = Math.hypot(l[2][0] - l[0][0], l[2][1] - l[0][1]);
-          if (d < w * .98) continue;
-          const nx = (l[2][1] - l[0][1]) / d, ny = -(l[2][0] - l[0][0]) / d;
-          for (const q of [6, -15]) {
-            const g = arco(...l.map(p => [p[0] + nx * q, p[1] + ny * q])), k = costo(fascia(g, corpo)) + Math.abs(nx) * .2;
-            if (!meglio || k < meglio.k) meglio = {k, g};
-          }
-        }
-        if (!meglio || meglio.k > 1.2) { statistica.senzaPosto.push(f.nome); continue; }
-        occupa(fascia(meglio.g, corpo));
-        scriviCurvo(f.nome, meglio.g, corpo, 1.5, `font-style="italic"${antica ? ' fill="#3f5a66"' : ''}`);
-      }
-    }
-    if (nomi && mondo) {
-      // nomi dei circoli, sul mare e vicino al bordo; terre ignote sul ghiaccio australe
-      for (const [testo, lat] of [['Circolo boreale', 66.6], ['Tropico boreale', 23.4], ['Equatore', 0], ['Tropico australe', -23.4], ['Circolo australe', -66.6]]) {
-        const w = larghezza(testo, 9, .6), y = O.punto(lat * RAD, 0)[1] - 3, a = O.punto(lat * RAD, -Math.PI)[0];
-        let meglio = null;
-        for (let x = a + 24; x < W - a - w - 24; x += 6) {
-          const k = costo(riquadro(x, y - 7, w, 9), i => t.terra(i) ? 3 : 0) + Math.min(x - a, W - a - w - x) / 900;
-          if (!meglio || k < meglio.k) meglio = {k, x};
-        }
-        if (meglio && meglio.k < 1) { occupa(riquadro(meglio.x, y - 7, w, 9)); scrivi(testo, meglio.x, y, 9, 'font-style="italic" letter-spacing=".6"'); }
-      }
-      const testo = 'Terre incognite', w = larghezza(testo, 13, 3);
-      let meglio = null;
-      for (let y = O.cy + O.B - 26; y > O.cy + O.B - 60; y -= 4) for (let x = O.cx - O.B; x < O.cx + O.B - w; x += 10) {
-        const k = costo(riquadro(x, y - 11, w, 14), i => t.ghiacci[i] > 0 ? 0 : 3) + Math.abs(x + w / 2 - O.cx) / 2000;
-        if (k < .5 && (!meglio || k < meglio.k)) meglio = {k, x, y};
-      }
-      if (meglio) scrivi(testo, meglio.x, meglio.y, 13, 'font-style="italic" letter-spacing="3"');
-    }
-    const libero = (x, y) => !occupato[cella(x, y)];
+    elementi.unshift({chiave: `titolo/${t.titoloOriginale}`, tipo: 'titolo', nome: t.titolo, originale: t.titoloOriginale, centro: null, vicino: null, punto: null, avviso: null});
 
     /* ----- mare e coste ----- */
     if (antica) {
@@ -417,21 +518,21 @@ export const Disegno = (() => {
         if (r() < .7) metti(l[i].x - Math.sin(l[i].a) * d, l[i].y + 6 + Math.cos(l[i].a) * d, taglia * l[i].f * r.tra(.4, .62));
       }
     }
-    for (const [x, y, s] of monti) figure.push([y, (antica ? monteAntico : monteTolkien)(x, y, s, r)]);
+    for (const [x, y, s] of monti) figure.push([y, (antica ? monteAntico : monteTolkien)(x, y, s, mano(x, y))]);
     const copre = (x, y) => monti.some(m => Math.abs(m[0] - x) < m[2] * .8 + 3 && y > m[1] - m[2] * 1.1 - 2 && y < m[1] + 5);
     const passo = (antica ? 7.4 : 7) * (mondo ? .75 : 1);
     for (let Y = 8; Y < H; Y += passo * .78) for (let X = 4 + (Math.round(Y / passo) % 2) * passo / 2; X < W; X += passo) {
       const x = X + r.tra(-1.8, 1.8), y = Y + r.tra(-1.4, 1.4), i = cella(x, y);
-      if (t.bosco[i] && !t.fiume[i] && libero(x, y) && libero(x, y - 5) && !copre(x, y) && t.strade.every(l => l.every(p => Math.abs(p[0] - x) + Math.abs(p[1] - y + 3) > 6))) figure.push([y, albero(x, y, r.tra(7.5, 9.5) * (mondo ? .72 : 1), r, antica)]);
+      if (t.bosco[i] && !t.fiume[i] && libero(x, y) && libero(x, y - 5) && !copre(x, y) && t.strade.every(l => l.every(p => Math.abs(p[0] - x) + Math.abs(p[1] - y + 3) > 6))) { const m = mano(x, y); figure.push([y, albero(x, y, m.tra(7.5, 9.5) * (mondo ? .72 : 1), m, antica)]); }
     }
     for (let Y = 14; Y < H; Y += 15) for (let X = 10; X < W; X += 24) {
       const x = X + r.tra(-9, 9), y = Y + r.tra(-6, 6), s = r.tra(6, 9), i = cella(x, y);
-      if (t.colle(i) && r() < .62 && [-s, 0, s].every(d => libero(x + d, y) && libero(x + d, y - 6) && !t.fiume[cella(x + d, y)] && !copre(x + d, y) && !copre(x + d, y - 7))) figure.push([y, colle(x, y, s, r, antica)]);
+      if (t.colle(i) && r() < .62 && [-s, 0, s].every(d => libero(x + d, y) && libero(x + d, y - 6) && !t.fiume[cella(x + d, y)] && !copre(x + d, y) && !copre(x + d, y - 7))) figure.push([y, colle(x, y, s, mano(x, y), antica)]);
     }
     let ciuffi = '';
     for (let Y = 6; Y < H; Y += 7) for (let X = 6; X < W; X += 11) {
       const x = X + r.tra(-3, 3), y = Y + r.tra(-1, 1), i = cella(x, y);
-      if (t.palude[i] && libero(x, y)) ciuffi += r() < .5 ? `M${n1(x - 4)} ${n1(y)}h8` : `M${n1(x - 3.5)} ${n1(y)}h7M${n1(x)} ${n1(y)}v-4.5M${n1(x - 1)} ${n1(y)}l-1.8-3.6M${n1(x + 1)} ${n1(y)}l1.8-3.6`;
+      if (t.palude[i] && libero(x, y)) ciuffi += mano(x, y)() < .5 ? `M${n1(x - 4)} ${n1(y)}h8` : `M${n1(x - 3.5)} ${n1(y)}h7M${n1(x)} ${n1(y)}v-4.5M${n1(x - 1)} ${n1(y)}l-1.8-3.6M${n1(x + 1)} ${n1(y)}l1.8-3.6`;
     }
     if (ciuffi) figure.push([0, `<path class="o" d="${ciuffi}"/>`]);
     figure.sort((a, b) => a[0] - b[0]);
@@ -441,20 +542,16 @@ export const Disegno = (() => {
     const scala = (y, lungo = 150) => `<g stroke="${st.inchiostro}" stroke-width=".8">${[0, 1, 2, 3].map(j => `<rect x="${n1(cx - lungo / 2 + j * lungo / 4)}" y="${y}" width="${lungo / 4}" height="4" fill="${j % 2 ? st.carta : st.inchiostro}"/>`).join('')}</g>${[0, 1, 2].map(j => `<text x="${n1(cx - lungo / 2 + j * lungo / 2)}" y="${y + 15}" font-size="10" text-anchor="middle">${j * 50}${j === 2 ? ' leghe' : ''}</text>`).join('')}`;
     if (mondo) {
       const corpo = Math.min(38, 38 * 400 / larghezza(tit, 38, 8)), sopraTit = antica ? 'Nuova descrizione di tutto il mondo di' : '';
-      sopra.push(`${sopraTit && `<text x="${cx}" y="58" font-size="15" font-style="italic" text-anchor="middle">${sopraTit}</text>`}<text x="${cx}" y="${antica ? 103 : 96}" font-size="${n1(corpo)}" letter-spacing="8" text-anchor="middle" fill="${st.rosso}">${esc(tit)}</text><path d="M${cx - 190} ${antica ? 122 : 116}H${cx - 14}M${cx + 14} ${antica ? 122 : 116}H${cx + 190}" stroke="${st.inchiostro}" stroke-width=".9"/><path d="M${cx} ${antica ? 117 : 111}l5 5-5 5-5-5z" fill="${st.rosso}"/>`, bordoOvale(st, antica), antica ? astri(st) : '');
+      sopra.push(`${sopraTit && `<text x="${cx}" y="58" font-size="15" font-style="italic" text-anchor="middle">${sopraTit}</text>`}<text x="${cx}" y="${antica ? 103 : 96}" font-size="${n1(corpo)}" letter-spacing="8" text-anchor="middle" fill="${st.rosso}" data-k="${esc(`titolo/${t.titoloOriginale}`)}">${esc(tit)}</text><path d="M${cx - 190} ${antica ? 122 : 116}H${cx - 14}M${cx + 14} ${antica ? 122 : 116}H${cx + 190}" stroke="${st.inchiostro}" stroke-width=".9"/><path d="M${cx} ${antica ? 117 : 111}l5 5-5 5-5-5z" fill="${st.rosso}"/>`, bordoOvale(st, antica), antica ? astri(st) : '');
     } else if (antica) {
       const a = k.x + 8, b = k.y + 8, w = k.w - 16, h = k.h - 16;
       sopra.push(`<path d="M${a + 12} ${b}H${a + w - 12}q0 12 12 12V${b + h - 12}q-12 0-12 12H${a + 12}q0-12-12-12V${b + 12}q12 0 12-12Z" fill="#efdfb4" stroke="${st.inchiostro}" stroke-width="2"/><path d="M${a + 17} ${b + 5}H${a + w - 17}q2 10 12 12V${b + h - 17}q-10 2-12 12H${a + 17}q-2-10-12-12V${b + 17}q10-2 12-12Z" fill="none" stroke="${st.rosso}" stroke-width=".9"/>
-<text x="${cx}" y="${b + 24}" font-size="12" font-style="italic" text-anchor="middle">Nuova descrizione delle terre di</text><text x="${cx}" y="${b + 56}" font-size="${n1(corpoTit)}" letter-spacing="4" text-anchor="middle" fill="${st.rosso}">${esc(tit)}</text>${scala(b + 69)}`);
+<text x="${cx}" y="${b + 24}" font-size="12" font-style="italic" text-anchor="middle">Nuova descrizione delle terre di</text><text x="${cx}" y="${b + 56}" font-size="${n1(corpoTit)}" letter-spacing="4" text-anchor="middle" fill="${st.rosso}" data-k="${esc(`titolo/${t.titoloOriginale}`)}">${esc(tit)}</text>${scala(b + 69)}`);
     } else sopra.push(`<rect x="${k.x + 8}" y="${k.y + 8}" width="${k.w - 16}" height="${k.h - 16}" fill="${st.carta}" stroke="${st.inchiostro}" stroke-width="1.6"/><rect x="${k.x + 12}" y="${k.y + 12}" width="${k.w - 24}" height="${k.h - 24}" fill="none" stroke="${st.inchiostro}" stroke-width=".6"/>
-<text x="${cx}" y="${k.y + 56}" font-size="${n1(corpoTit)}" letter-spacing="4" text-anchor="middle" fill="${st.rosso}">${esc(tit)}</text><path d="M${cx - 70} ${k.y + 68}H${cx + 70}" stroke="${st.inchiostro}" stroke-width=".7"/>${scala(k.y + 80)}`);
+<text x="${cx}" y="${k.y + 56}" font-size="${n1(corpoTit)}" letter-spacing="4" text-anchor="middle" fill="${st.rosso}" data-k="${esc(`titolo/${t.titoloOriginale}`)}">${esc(tit)}</text><path d="M${cx - 70} ${k.y + 68}H${cx + 70}" stroke="${st.inchiostro}" stroke-width=".7"/>${scala(k.y + 80)}`);
     sopra.push(rosa(t.rosa.x, t.rosa.y, t.rosa.r, st, antica));
     if (antica) {
-      let posto = null;
-      for (let y = 70; y < H - 50; y += 14) for (let x = 60; x < W - 60; x += 14) {
-        const c = costo(riquadro(x - 30, y - 38, 58, 58), i => t.terra(i) ? 99 : 0), d = Math.min(t.daTerra[cella(x, y)], 120);
-        if (c < .05 && (!posto || d > posto.d)) posto = {x, y, d};
-      }
+      const b = base.nave, posto = b && costo(riquadro(b.x - 30, b.y - 38, 58, 58)) < .05 ? b : trovaNave(t, posti);
       if (posto) sopra.push(nave(posto.x, posto.y, st));
     }
     let cornice;
@@ -475,9 +572,9 @@ export const Disegno = (() => {
 <filter id="carta-${stile}" x="0" y="0" width="${W}" height="${H}" filterUnits="userSpaceOnUse"><feTurbulence type="fractalNoise" baseFrequency=".006 .008" numOctaves="5" seed="9" result="a"/><feColorMatrix in="a" values="0 0 0 0 .42  0 0 0 0 .27  0 0 0 0 .1  0 ${antica ? 3.2 : 2.2} 0 0 ${antica ? -1.25 : -.85}" result="b"/><feTurbulence type="fractalNoise" baseFrequency=".7" numOctaves="2" seed="2"/><feColorMatrix values="0 0 0 0 .35  0 0 0 0 .25  0 0 0 0 .12  0 0 .9 0 -.3" result="c"/><feMerge><feMergeNode in="b"/><feMergeNode in="c"/></feMerge></filter>
 <radialGradient id="bordo-${stile}" r=".72"><stop offset=".62" stop-color="#6b4217" stop-opacity="0"/><stop offset="1" stop-color="#6b4217" stop-opacity="${antica ? .42 : .14}"/></radialGradient>${defs.join('')}</defs>
 <g clip-path="url(#foglio-${stile})"><rect width="${W}" height="${H}" fill="${mondo ? st.carta : st.mare}"/><g filter="url(#mano-${stile})"${mondo ? ` clip-path="url(#ovale-${stile})"` : ''}>${sotto.join('\n')}<g class="f">${figure.map(f => f[1]).join('')}</g></g>
-<g>${t.citta.map(c => mondo ? `<g transform="translate(${n1(c.x)} ${n1(c.y)}) scale(.72) translate(${n1(-c.x)} ${n1(-c.y)})">${centro(c, st, antica)}</g>` : centro(c, st, antica)).join('')}</g>${sopra.join('\n')}<g>${scritte.join('\n')}</g>${cornice}
+<g>${t.citta.map(c => `<g data-k="${esc(c.chiave)}" data-punto="">${mondo ? `<g transform="translate(${n1(c.x)} ${n1(c.y)}) scale(.72) translate(${n1(-c.x)} ${n1(-c.y)})">${centro(c, st, antica)}</g>` : centro(c, st, antica)}</g>`).join('')}</g>${sopra.join('\n')}<g>${testi.join('\n')}</g>${cornice}
 <g class="fuso" pointer-events="none"><rect width="${W}" height="${H}" filter="url(#carta-${stile})" opacity="${st.macchia}"/><rect width="${W}" height="${H}" fill="url(#bordo-${stile})"/></g></g></svg>`;
-    return {svg, ...statistica, scritte: scritte.length, monti: monti.length, figure: figure.length};
+    return {svg, elementi, senzaPosto: nomi ? elementi.filter(e => e.vicino && e.nome.trim() && !e.centro).map(e => e.nome) : [], scritte: scritte.length, monti: monti.length, figure: figure.length};
   }
 
   return {disegna, STILI};

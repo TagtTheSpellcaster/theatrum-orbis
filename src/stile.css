@@ -12,7 +12,7 @@ header{background:var(--pan);border-bottom:1px solid var(--line);padding:8px 16p
 h1{font-size:17px;margin:0 8px 0 0}
 h2{font-size:15px;margin:0 0 4px}
 #salvato{margin-left:auto;overflow-wrap:anywhere}
-button,select,input{font:inherit;color:inherit;background:var(--pan);border:1px solid var(--bordo);border-radius:6px;padding:6px 10px}
+button,select,input{min-width:0;font:inherit;color:inherit;background:var(--pan);border:1px solid var(--bordo);border-radius:6px;padding:6px 10px}
 button{cursor:pointer}
 button:disabled{opacity:.5;cursor:default}
 .pri{background:var(--acc);color:var(--on);border-color:var(--acc)}
@@ -40,6 +40,17 @@ main{flex:1;min-height:0;display:grid;grid-template-columns:240px minmax(0,1fr);
 #foglio.mosso{will-change:transform}
 #foglio svg{display:block}
 #attesa{position:absolute;left:50%;top:12px;transform:translateX(-50%);margin:0;padding:6px 14px;max-width:90%;background:var(--pan);border:1px solid var(--bordo);border-radius:6px}
+#foglio svg{position:absolute;left:0;top:0}
+#foglio [data-k]{cursor:pointer}
+#foglio .via{visibility:hidden}
+#scelta{pointer-events:none;overflow:visible;will-change:transform}
+#scelta rect{fill:#2b62b81f;stroke:#2b62b8;stroke-width:2px;vector-effect:non-scaling-stroke}
+.colonna{display:flex;flex-direction:column;gap:10px}
+.colonna p,#comandi .colonna p{margin:0}
+.fila{display:flex;flex-wrap:wrap;gap:6px}
+.fila:empty{display:none}
+.avviso{color:var(--warn);font-size:13px}
+button.nudo{border:0;padding:2px 0;background:none;color:var(--acc);text-decoration:underline}
 #zoom{display:flex;justify-content:flex-end;gap:6px}
 #zoom button{min-width:36px}
 dialog{max-width:32rem;background:var(--pan);color:var(--ink);border:1px solid var(--bordo);border-radius:8px;padding:20px}
