@@ -9,7 +9,7 @@ from pathlib import Path
 RADICE = Path(__file__).resolve().parent
 SRC, DOCS = RADICE / 'src', RADICE / 'docs'
 # ogni modulo usa solo quelli che lo precedono
-MODULI = ['testi', 'terreno', 'disegno', 'dati', 'vista', 'interfaccia']
+MODULI = ['testi', 'calcolo', 'terreno', 'disegno', 'dati', 'vista', 'interfaccia']
 
 
 def leggi(nome):

@@ -1,9 +1,11 @@
 // Motore: geografia di una mappa a partire da un seme. Nessun accesso alla pagina: si prova anche con Node.
+import {Calcolo} from './calcolo.js';
 
 /** Versione della geografia: va aumentata quando lo stesso seme, con le stesse scelte, dà un'altra mappa. */
 export const MOTORE = 1;
 
 export const Terreno = (() => {
+  const {sin, cos, exp, log, asin, acos, pow, hypot, quad} = Calcolo;
   const W = 1200, H = 840, P = 4, M = 4; // misure della mappa, lato di una cella, celle oltre il bordo
   const NX = W / P + 2 * M + 1, NY = H / P + 2 * M + 1, N = NX * NY;
   const px = i => (i % NX - M) * P, py = i => (Math.floor(i / NX) - M) * P;
@@ -28,7 +30,7 @@ export const Terreno = (() => {
   function creaRumore(caso) {
     const p = Array.from({length: 256}, (_, i) => i);
     for (let i = 255; i > 0; i--) { const j = Math.floor(caso() * (i + 1)); [p[i], p[j]] = [p[j], p[i]]; }
-    const g = Array.from({length: 256}, () => { const a = caso() * 2 * Math.PI; return [Math.cos(a), Math.sin(a)]; });
+    const g = Array.from({length: 256}, () => { const a = caso() * 2 * Math.PI; return [cos(a), sin(a)]; });
     const s = t => t * t * t * (t * (t * 6 - 15) + 10);
     const base = (x, y) => {
       const X = Math.floor(x), Y = Math.floor(y), u = x - X, v = y - Y;
@@ -47,7 +49,7 @@ export const Terreno = (() => {
   function creaRumoreSfera(caso) {
     const p = Array.from({length: 256}, (_, i) => i);
     for (let i = 255; i > 0; i--) { const j = Math.floor(caso() * (i + 1)); [p[i], p[j]] = [p[j], p[i]]; }
-    const g = Array.from({length: 256}, () => { const z = caso.tra(-1, 1), a = caso() * 2 * Math.PI, q = Math.sqrt(1 - z * z); return [q * Math.cos(a), q * Math.sin(a), z]; });
+    const g = Array.from({length: 256}, () => { const z = caso.tra(-1, 1), a = caso() * 2 * Math.PI, q = Math.sqrt(1 - z * z); return [q * cos(a), q * sin(a), z]; });
     const s = t => t * t * t * (t * (t * 6 - 15) + 10), tra = (a, b, t) => a + (b - a) * t;
     const base = (x, y, z) => {
       const X = Math.floor(x), Y = Math.floor(y), Z = Math.floor(z), u = x - X, v = y - Y, w = z - Z, a = s(u), b = s(v);
@@ -76,40 +78,40 @@ export const Terreno = (() => {
       /** Un punto fuori dall'ovale vale come quello del bordo più vicino. */
       geo(x, y) {
         let u = (x - cx) / k, v = (cy - y) / k;
-        const perno = Math.max(-q, Math.min(q, u)), d = Math.hypot(u - perno, v);
+        const perno = Math.max(-q, Math.min(q, u)), d = hypot(u - perno, v);
         if (d > q) { u = perno + (u - perno) * q / d; v *= q / d; }
         const a = Math.abs(u), c = Math.sqrt(Math.max(0, q * q - v * v)), m = a > 1e-6 ? (a * a + v * v - q * q) / (2 * a) : 0;
         const lon = a >= c ? a - c + q : a > 1e-6 ? q * q / (Math.sqrt(m * m + q * q) - m) : 0;
         return [v, Math.sign(u) * Math.min(Math.PI, lon)];
       },
       /** Distanza dal bordo: positiva dentro. */
-      margine: (x, y) => B - Math.hypot(Math.max(0, Math.abs(x - cx) - B), y - cy),
+      margine: (x, y) => B - hypot(Math.max(0, Math.abs(x - cx) - B), y - cy),
     };
   })();
 
   /** Terre e ghiacci di un mondo intero; il bordo dell'ovale è portato dove c'è più oceano. */
   function creaMondo(caso) {
-    const rumore = creaRumoreSfera(caso), sfera = (lat, lon) => [Math.cos(lat) * Math.cos(lon), Math.cos(lat) * Math.sin(lon), Math.sin(lat)];
+    const rumore = creaRumoreSfera(caso), sfera = (lat, lon) => [cos(lat) * cos(lon), cos(lat) * sin(lon), sin(lat)];
     const quanti = 4 + Math.floor(caso() * 3), nuclei = [];
     for (let k = 0; k < 400 && nuclei.length < quanti; k++) {
-      const c = sfera(Math.asin(caso.tra(-.72, .85)), caso.tra(-Math.PI, Math.PI)), r = nuclei.length < 2 ? caso.tra(.62, .8) : caso.tra(.36, .58);
-      if (nuclei.every(n => Math.acos(n.c[0] * c[0] + n.c[1] * c[1] + n.c[2] * c[2]) > (n.r + r) * .92)) nuclei.push({c, r});
+      const c = sfera(asin(caso.tra(-.72, .85)), caso.tra(-Math.PI, Math.PI)), r = nuclei.length < 2 ? caso.tra(.62, .8) : caso.tra(.36, .58);
+      if (nuclei.every(n => acos(n.c[0] * c[0] + n.c[1] * c[1] + n.c[2] * c[2]) > (n.r + r) * .92)) nuclei.push({c, r});
     }
     const terre = (lat, lon) => {
       const v = sfera(lat, lon), a = .3 * rumore(v, 2.1, 3), b = .3 * rumore([v[1] + 5, v[2], v[0]], 2.1, 3), w = [v[0] + a, v[1] + b, v[2] + a - b];
       let primo = -9, secondo = -9;
       for (const n of nuclei) {
-        const s = 1 - Math.acos(Math.max(-1, Math.min(1, n.c[0] * v[0] + n.c[1] * v[1] + n.c[2] * v[2]))) / n.r;
+        const s = 1 - acos(Math.max(-1, Math.min(1, n.c[0] * v[0] + n.c[1] * v[1] + n.c[2] * v[2]))) / n.r;
         if (s > primo) { secondo = primo; primo = s; } else secondo = Math.max(secondo, s);
       }
       // dove due nuclei si equivalgono resta un braccio di mare
-      const stretto = .3 * Math.exp(-(((primo - secondo) / .22) ** 2));
+      const stretto = .3 * exp(-quad((primo - secondo) / .22));
       return Math.max(-.42, Math.min(.4, primo * .62)) - stretto + .95 * rumore(w, 1.9, 5) - .02;
     };
     let giro = 0, minimo = Infinity;
     for (let k = 0; k < 72; k++) {
       let peso = 0;
-      for (let lat = -1.15; lat < 1.35; lat += .07) for (const d of [-.12, -.05, 0, .05, .12]) if (terre(lat, k * Math.PI / 36 + d) > 0) peso += Math.cos(lat);
+      for (let lat = -1.15; lat < 1.35; lat += .07) for (const d of [-.12, -.05, 0, .05, .12]) if (terre(lat, k * Math.PI / 36 + d) > 0) peso += cos(lat);
       if (peso < minimo) { minimo = peso; giro = k * Math.PI / 36 - Math.PI; }
     }
     return {
@@ -166,7 +168,7 @@ export const Terreno = (() => {
         v[++k] = q; z[k] = s; z[k + 1] = INF * 9;
       }
       k = 0;
-      for (let q = 0; q < n; q++) { while (z[k + 1] < q) k++; d[inizio + q * passo] = (q - v[k]) ** 2 + f[v[k]]; }
+      for (let q = 0; q < n; q++) { while (z[k + 1] < q) k++; d[inizio + q * passo] = quad(q - v[k]) + f[v[k]]; }
     };
     for (let x = 0; x < NX; x++) riga(x, NX, NY);
     for (let y = 0; y < NY; y++) riga(y * NX, 1, NX);
@@ -263,10 +265,10 @@ export const Terreno = (() => {
       campo[i] = Math.max(ghiacci[i], globo.terre(...g) + .05 * dettaglio(x / 20, y / 20, 2));
     } else for (let i = 0; i < N; i++) {
       const u = px(i) / W, v = py(i) / H, X = px(i) / H, Y = v;
-      const raggio = Math.hypot(2 * u - 1, 2 * v - 1), e = forma === 'orientale' ? 1 - u : u; // e: distanza dal lato del mare
-      const s = costiera ? Math.min(.6, (e - .3) * 2) - .75 * Math.exp(-(((e - baia[0]) / .16) ** 2) - ((v - baia[1]) / .24) ** 2)
+      const raggio = hypot(2 * u - 1, 2 * v - 1), e = forma === 'orientale' ? 1 - u : u; // e: distanza dal lato del mare
+      const s = costiera ? Math.min(.6, (e - .3) * 2) - .75 * exp(-quad((e - baia[0]) / .16) - quad((v - baia[1]) / .24))
         : forma === 'continente' ? .58 - raggio * .88
-          : forma === 'interno' ? Math.min(.5, Math.hypot((2 * u - 1) * 1.1, 2 * v - 1) * 1.1 - .62)
+          : forma === 'interno' ? Math.min(.5, hypot((2 * u - 1) * 1.1, 2 * v - 1) * 1.1 - .62)
             : .02 - Math.max(0, raggio - .7) * .9;
       const f = forma === 'arcipelago' ? 3.4 : 2.1;
       const dx = rumore(X * 2.5 + 40, Y * 2.5, 3) * .22, dy = rumore(X * 2.5, Y * 2.5 + 70, 3) * .22;
@@ -284,7 +286,7 @@ export const Terreno = (() => {
 
     // catene montuose: linee di cresta, non macchie
     const cm = caso('monti'), catene = [], creste = [], rilievo = new Float32Array(N);
-    const lontano = (x, y, senza) => Math.min(999, ...creste.filter(p => p.catena !== senza).map(p => Math.hypot(p.x - x, p.y - y)));
+    const lontano = (x, y, senza) => Math.min(999, ...creste.filter(p => p.catena !== senza).map(p => hypot(p.x - x, p.y - y)));
     const prevale = cm.tra(-.5, .5) + (costiera ? Math.PI / 2 : 0);
     for (let n = 0; n < (mondo ? montagne * 2 : montagne); n++) {
       let meglio = null;
@@ -301,7 +303,7 @@ export const Terreno = (() => {
         const l = [];
         for (let s = 0; s < lunghezza; s += 5) {
           a += rumore(x / 70 + n * 9, y / 70) * .16 + cm.tra(-.05, .05);
-          x += Math.cos(a) * 5; y += Math.sin(a) * 5;
+          x += cos(a) * 5; y += sin(a) * 5;
           if (!dentro(x, y, -12) || daMare[cella(x, y)] < 16 * scala || lontano(x, y, catena) < 50 * scala || gelo(cella(x, y))) break;
           l.push({x, y, a, catena});
         }
@@ -309,7 +311,7 @@ export const Terreno = (() => {
       };
       const linea = [...cammina(meglio.x, meglio.y, angolo + Math.PI, lunga / 2, n).reverse(), ...cammina(meglio.x, meglio.y, angolo, lunga / 2, n)];
       if (linea.length < 12) continue;
-      linea.forEach((p, i) => { p.f = forza * (.5 + .5 * Math.sin(Math.PI * (i + 1) / (linea.length + 1)) ** .6) * (.88 + .3 * rumore(i / 5, n * 7)); });
+      linea.forEach((p, i) => { p.f = forza * (.5 + .5 * pow(sin(Math.PI * (i + 1) / (linea.length + 1)), .6)) * (.88 + .3 * rumore(i / 5, n * 7)); });
       const rami = [];
       if (linea.length > 40) for (const lato of cm() < .5 ? [1] : [1, -1]) {
         const p = linea[Math.floor(linea.length * cm.tra(.25, .75))];
@@ -325,8 +327,8 @@ export const Terreno = (() => {
       for (let b = -R; b <= R; b++) for (let a = -R; a <= R; a++) {
         const X = c % NX + a, Y = Math.floor(c / NX) + b;
         if (X < 0 || Y < 0 || X >= NX || Y >= NY) continue;
-        const i = Y * NX + X, d = Math.hypot(px(i) - p.x, py(i) - p.y);
-        rilievo[i] = Math.max(rilievo[i], p.f * Math.exp(-((d / r) ** 2)));
+        const i = Y * NX + X, d = hypot(px(i) - p.x, py(i) - p.y);
+        rilievo[i] = Math.max(rilievo[i], p.f * exp(-quad(d / r)));
       }
     }
 
@@ -374,13 +376,13 @@ export const Terreno = (() => {
     const possibili = fiumi.flatMap(f => f.celle.slice(8, -3)).filter(i => daMare[i] > 55 && rilievo[i] < .3 && dentro(px(i), py(i), 50));
     for (let k = 0; k < 40 && possibili.length && laghi.length < (mondo ? 0 : 3); k++) {
       const [x, y] = posto.get(cl.uno(possibili)), r = cl.tra(13, 30), giro = cl.tra(0, 3), largo = cl.tra(.5, .8);
-      if (laghi.some(l => Math.hypot(l.x - x, l.y - y) < 190)) continue;
+      if (laghi.some(l => hypot(l.x - x, l.y - y) < 190)) continue;
       const punti = Array.from({length: 40}, (_, j) => {
-        const a = j / 40 * 2 * Math.PI, q = r * (1 + .4 * rumore(Math.cos(a) * 1.3 + k * 5, Math.sin(a) * 1.3, 2)), X = Math.cos(a) * q, Y = Math.sin(a) * q * largo;
-        return [x + X * Math.cos(giro) - Y * Math.sin(giro), y + X * Math.sin(giro) + Y * Math.cos(giro)];
+        const a = j / 40 * 2 * Math.PI, q = r * (1 + .4 * rumore(cos(a) * 1.3 + k * 5, sin(a) * 1.3, 2)), X = cos(a) * q, Y = sin(a) * q * largo;
+        return [x + X * cos(giro) - Y * sin(giro), y + X * sin(giro) + Y * cos(giro)];
       });
       laghi.push({x, y, r, punti});
-      for (let i = 0; i < N; i++) if (Math.hypot(px(i) - x, py(i) - y) < r + 3) lago[i] = 1;
+      for (let i = 0; i < N; i++) if (hypot(px(i) - x, py(i) - y) < r + 3) lago[i] = 1;
     }
 
     // paludi alle foci, boschi, colline
@@ -389,12 +391,12 @@ export const Terreno = (() => {
       const i = f.celle[Math.min(f.celle.length - 1, 9)];
       if (!mondo && paludi.length < 2 && rilievo[i] < .05 && dentro(px(i), py(i), 50) && cb() < .5) {
         paludi.push({x: px(i), y: py(i)});
-        for (let j = 0; j < N; j++) if (terra(j) && Math.hypot((px(j) - px(i)) / 1.5, py(j) - py(i)) < 24 + 14 * dettaglio(px(j) / 20, py(j) / 20)) palude[j] = 1;
+        for (let j = 0; j < N; j++) if (terra(j) && hypot((px(j) - px(i)) / 1.5, py(j) - py(i)) < 24 + 14 * dettaglio(px(j) / 20, py(j) / 20)) palude[j] = 1;
       }
     }
     const adatto = i => terra(i) && !gelo(i) && daMare[i] > 9 && rilievo[i] < .2 && !lago[i] && !palude[i];
     const verde = i => rumore(px(i) / 190 + 30, py(i) / 190 + 30, 3) + .12 * dettaglio(px(i) / 22, py(i) / 22)
-      - (mondo ? .45 * Math.exp(-(((Math.abs(latitudine(i)) - 24) / 9) ** 2)) + (Math.abs(latitudine(i)) > 66 ? .4 : 0) : 0); // rado presso i tropici e i poli
+      - (mondo ? .45 * exp(-quad((Math.abs(latitudine(i)) - 24) / 9)) + (Math.abs(latitudine(i)) > 66 ? .4 : 0) : 0); // rado presso i tropici e i poli
     const valori = [];
     for (let i = 0; i < N; i++) if (adatto(i)) valori.push(verde(i));
     valori.sort((a, b) => b - a);
@@ -415,7 +417,7 @@ export const Terreno = (() => {
     let rosa = {voto: -1};
     if (mondo) rosa = {x: 94, y: 756, r: 44};
     else for (let y = 90; y <= H - 90; y += 12) for (let x = 90; x <= W - 90; x += 12) {
-      const voto = Math.min(daTerra[cella(x, y)], 90) - Math.hypot(x - W / 2, y - H / 2) * .01;
+      const voto = Math.min(daTerra[cella(x, y)], 90) - hypot(x - W / 2, y - H / 2) * .01;
       if (!nelTitolo(x, y, 75) && voto > rosa.voto) rosa = {x, y, voto};
     }
     if (!mondo) rosa.r = Math.max(26, Math.min(58, daTerra[cella(rosa.x, rosa.y)] * .75));
@@ -425,7 +427,7 @@ export const Terreno = (() => {
     for (let i = 0; i < N; i++) {
       const x = px(i), y = py(i);
       if (!terra(i) || rilievo[i] > .22 || lago[i] || palude[i] || !dentro(x, y, 34 * scala) || gelo(i) || nelTitolo(x, y, 24) || daMare[i] < 5) continue;
-      voti.push([i, (fiume[i] ? 1 + Math.log(portata[i] / 300) * .3 : 0) + (daMare[i] < 12 ? .8 : 0) - (bosco[i] ? .7 : 0) - (mondo && Math.abs(latitudine(i)) > 62 ? 1 : 0) + cc() * .9]);
+      voti.push([i, (fiume[i] ? 1 + log(portata[i] / 300) * .3 : 0) + (daMare[i] < 12 ? .8 : 0) - (bosco[i] ? .7 : 0) - (mondo && Math.abs(latitudine(i)) > 62 ? 1 : 0) + cc() * .9]);
     }
     voti.sort((a, b) => b[1] - a[1]);
     const citta = [];
@@ -436,7 +438,7 @@ export const Terreno = (() => {
     for (const [quante, spazio, rango] of mondo ? [[10, 105, 0], [18, 62, 1]] : [[5, 235, 0], [13, 105, 1], [22, 72, 2]]) for (const [i] of voti) {
       if (citta.length >= quante) break;
       const nuova = centro(i, rango);
-      if (citta.every(c => Math.hypot(c.x - nuova.x, c.y - nuova.y) > spazio)) citta.push(nuova);
+      if (citta.every(c => hypot(c.x - nuova.x, c.y - nuova.y) > spazio)) citta.push(nuova);
     }
 
     // territori: crescono dalle capitali, frenati da monti e fiumi
@@ -459,7 +461,7 @@ export const Terreno = (() => {
       const strade = [], via = new Map(), lega = citta.map((_, i) => i), capo = i => lega[i] === i ? i : capo(lega[i]);
       const coppie = [];
       const spostate = new Map(citta.filter(c => c.spostata).map(c => [c.i, [c.x, c.y]]));
-      if (!mondo) citta.forEach((a, i) => citta.slice(0, i).forEach((b, j) => { const d = Math.hypot(a.x - b.x, a.y - b.y); if (a.massa === b.massa && a.massa >= 0 && d < 330 && a.rango + b.rango < 4) coppie.push([d, i, j]); }));
+      if (!mondo) citta.forEach((a, i) => citta.slice(0, i).forEach((b, j) => { const d = hypot(a.x - b.x, a.y - b.y); if (a.massa === b.massa && a.massa >= 0 && d < 330 && a.rango + b.rango < 4) coppie.push([d, i, j]); }));
       for (const [, a, b] of coppie.sort((x, y) => x[0] - y[0])) {
         if (capo(a) === capo(b)) continue;
         const meta = citta[b], k = new Map([[citta[a].i, 0]]), da = new Map(), r = new Coda(), chiuse = new Set();
@@ -472,7 +474,7 @@ export const Terreno = (() => {
           perVicini(i, (j, l) => {
             if (!terra(j) || lago[j] || daMare[j] < 5 && j !== meta.i) return;
             const c = k.get(i) + l * (via.has(j) ? .45 : 1 + rilievo[j] * 22 + (fiume[j] ? 2.5 : 0) + (bosco[j] ? .6 : 0) + (palude[j] ? .8 : 0) + .5 * Math.abs(dettaglio(px(j) / 40, py(j) / 40)));
-            if (c < (k.get(j) ?? Infinity)) { k.set(j, c); da.set(j, i); r.metti(j, c + .45 * Math.hypot(px(j) - meta.x, py(j) - meta.y) / P); }
+            if (c < (k.get(j) ?? Infinity)) { k.set(j, c); da.set(j, i); r.metti(j, c + .45 * hypot(px(j) - meta.x, py(j) - meta.y) / P); }
           });
         }
         if (!da.has(meta.i)) continue;

@@ -1,8 +1,9 @@
 // Motore: disegna in SVG la geografia di terreno.js. Restituisce testo: non usa la pagina.
+import {Calcolo} from './calcolo.js';
 import {Terreno} from './terreno.js';
 
 export const Disegno = (() => {
-  const T = Terreno;
+  const T = Terreno, {sin, cos, hypot, quad} = Calcolo;
   const STILI = {
     tolkien: {
       nome: 'Tolkien', carta: '#f3ead2', mare: '#f3ead2', monte: '#f6eed9', inchiostro: '#221d18', rosso: '#a3271b', strada: '#a3271b',
@@ -26,30 +27,30 @@ export const Disegno = (() => {
 
   function monteTolkien(x, y, s, r) {
     const h = s * r.tra(1, 1.25), a = s * r.tra(.62, .75), b = s * r.tra(.62, .8), cx = x + s * r.tra(-.08, .08), v = y - h, j = () => s * r.tra(-.045, .045);
-    const sin = [[x - a, y], [x - a * .62 + j(), y - h * .3 + j()], [x - a * .32 + j(), y - h * .62 + j()], [cx, v]];
+    const sinistra = [[x - a, y], [x - a * .62 + j(), y - h * .3 + j()], [x - a * .32 + j(), y - h * .62 + j()], [cx, v]];
     const des = [[cx, v], [x + b * .24 + j(), y - h * .7 + j()], [x + b * .6 + j(), y - h * .34 + j()], [x + b, y]];
-    let d = linea([...sin, ...des.slice(1)]), ombra = '';
+    let d = linea([...sinistra, ...des.slice(1)]), ombra = '';
     // il crinale scende dalla cima; i tratti d'ombra partono da lì, paralleli al versante destro
     const piede = [x + s * r.tra(-.08, .1), y - h * .12], n = Math.max(3, Math.round(s / 3.6));
-    const crinale = t => [cx + (piede[0] - cx) * t + Math.sin(t * 7) * s * .035, v + (piede[1] - v) * t];
+    const crinale = t => [cx + (piede[0] - cx) * t + sin(t * 7) * s * .035, v + (piede[1] - v) * t];
     d += linea([0, .25, .5, .75, 1].map(crinale));
     for (let k = 1; k <= n; k++) {
       const t = k / (n + .6), p = crinale(t), l = Math.min((y - p[1]) / h, .2 + .34 * t + r.tra(-.04, .06));
       ombra += linea([p, [p[0] + (x + b - cx) * l, p[1] + h * l]]);
     }
     if (s > 13) { const t = r.tra(.3, .45); ombra += linea([[cx - a * t, v + h * (t + .12)], [cx - a * (t - .06), v + h * (t + .3)]]); }
-    return `<path class="m" d="${linea([...sin, ...des.slice(1)])}Z" stroke="none"/><path class="t" d="${d}"/><path class="o" d="${ombra}"/>`;
+    return `<path class="m" d="${linea([...sinistra, ...des.slice(1)])}Z" stroke="none"/><path class="t" d="${d}"/><path class="o" d="${ombra}"/>`;
   }
 
   function monteAntico(x, y, s, r) {
     const h = s * r.tra(.85, 1.1), a = s * r.tra(.66, .8), b = s * r.tra(.66, .8), cx = x + s * r.tra(-.1, .06), v = y - h;
-    const sin = `M${n1(x - a)} ${n1(y)}C${n1(x - a * .5)} ${n1(y - h * .25)} ${n1(cx - a * .42)} ${n1(v + h * .04)} ${n1(cx)} ${n1(v)}`;
+    const sinistra = `M${n1(x - a)} ${n1(y)}C${n1(x - a * .5)} ${n1(y - h * .25)} ${n1(cx - a * .42)} ${n1(v + h * .04)} ${n1(cx)} ${n1(v)}`;
     const des = `C${n1(cx + b * .3)} ${n1(v + h * .1)} ${n1(x + b * .5)} ${n1(y - h * .3)} ${n1(x + b)} ${n1(y)}`;
     const ombra = `M${n1(cx)} ${n1(v)}${des}Q${n1(x + b * .45)} ${n1(y - h * .02)} ${n1(x + b * .12)} ${n1(y - h * .06)}Q${n1(cx + s * .14)} ${n1(y - h * .5)} ${n1(cx)} ${n1(v)}Z`;
     let tratti = '';
     const n = Math.max(2, Math.round(s / 4));
     for (let k = 1; k <= n; k++) { const t = k / (n + 1), X = cx + (b * .8) * t, Y = v + h * (t * .85 + .05); tratti += `M${n1(X)} ${n1(Y)}q${n1(s * .02)} ${n1(h * .12)} ${n1(-s * .04)} ${n1(Math.min(h * .3, y - Y))}`; }
-    return `<path class="m" d="${sin}${des}Z" stroke="none"/><path class="w" d="${ombra}"/><path class="t" d="${sin}${des}"/><path class="o" d="${tratti}"/>`;
+    return `<path class="m" d="${sinistra}${des}Z" stroke="none"/><path class="w" d="${ombra}"/><path class="t" d="${sinistra}${des}"/><path class="o" d="${tratti}"/>`;
   }
 
   const colle = (x, y, s, r, antica) => {
@@ -77,7 +78,7 @@ export const Disegno = (() => {
 
   function rosa(x, y, r, st, antica) {
     const petali = (da, lungo, corto) => [0, 1, 2, 3].map(k => {
-      const a = da + k * Math.PI / 2, p = (b, l) => `${n1(Math.sin(a + b) * l)} ${n1(-Math.cos(a + b) * l)}`;
+      const a = da + k * Math.PI / 2, p = (b, l) => `${n1(sin(a + b) * l)} ${n1(-cos(a + b) * l)}`;
       return `<path d="M0 0L${p(-Math.PI / 4, corto)}L${p(0, lungo)}Z" fill="${st.carta}"/><path d="M0 0L${p(Math.PI / 4, corto)}L${p(0, lungo)}Z" fill="${antica && da ? st.rosso : st.inchiostro}"/>`;
     }).join('');
     const g = antica ? `<circle r="${n1(r * .62)}" fill="${st.carta}" fill-opacity=".6"/><circle r="${n1(r * .56)}" fill="none"/>${petali(Math.PI / 4, r * .7, r * .2)}${petali(0, r, r * .22)}<circle r="${n1(r * .1)}" fill="${st.carta}"/>`
@@ -93,10 +94,10 @@ export const Disegno = (() => {
 
   const arco = (a, b, c, n = 24) => Array.from({length: n + 1}, (_, i) => {
     const s = i / n, k = [2 * b[0] - (a[0] + c[0]) / 2, 2 * b[1] - (a[1] + c[1]) / 2];
-    return [0, 1].map(d => (1 - s) ** 2 * a[d] + 2 * s * (1 - s) * k[d] + s * s * c[d]);
+    return [0, 1].map(d => (1 - s) * (1 - s) * a[d] + 2 * s * (1 - s) * k[d] + s * s * c[d]);
   });
   const fascia = (l, corpo) => l.flatMap(([x, y], i) => {
-    const [a, b] = [l[Math.max(0, i - 1)], l[Math.min(l.length - 1, i + 1)]], m = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = (b[1] - a[1]) / m, ny = -(b[0] - a[0]) / m;
+    const [a, b] = [l[Math.max(0, i - 1)], l[Math.min(l.length - 1, i + 1)]], m = hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = (b[1] - a[1]) / m, ny = -(b[0] - a[0]) / m;
     return [-.15, .15, .45, .8].map(k => [x + nx * k * corpo, y + ny * k * corpo]);
   });
 
@@ -210,7 +211,7 @@ export const Disegno = (() => {
         for (let y = 50; y < H - 30; y += passo[1]) for (let x = 30; x < W - w - 30; x += passo[0]) {
           const m = cella(x + w / 2, y - h / 2);
           if (!vale(m) || !t.terra(m)) continue;
-          const k = costo(riquadro(x - 4, y - h - 2, w + 4, h + 6), i => !t.terra(i) ? 2.5 : (!vale(i) ? 1.6 : 0) + (peso[i] >= .7 ? 3 : 0)) + Math.hypot(x + w / 2 - rif.x, y - rif.y) / 900;
+          const k = costo(riquadro(x - 4, y - h - 2, w + 4, h + 6), i => !t.terra(i) ? 2.5 : (!vale(i) ? 1.6 : 0) + (peso[i] >= .7 ? 3 : 0)) + hypot(x + w / 2 - rif.x, y - rif.y) / 900;
           if (!meglio || k < meglio.k) meglio = {k, x, y, w, h, corpo, spazio};
         }
         if (meglio && meglio.k < .75) break;
@@ -234,7 +235,7 @@ export const Disegno = (() => {
       for (const corpo of [17, 14, 12]) {
         const w = larghezza(c.nome, corpo, 1.5), passi = Math.ceil(w * 1.06 / 5);
         for (let da = 0; da + Math.min(passi, l.length - 1) < l.length; da += 4) {
-          const a = l[da], b = l[Math.min(l.length - 1, da + passi)], d = Math.hypot(b.x - a.x, b.y - a.y), dir = [(b.x - a.x) / d, (b.y - a.y) / d];
+          const a = l[da], b = l[Math.min(l.length - 1, da + passi)], d = hypot(b.x - a.x, b.y - a.y), dir = [(b.x - a.x) / d, (b.y - a.y) / d];
           const mezzo = l[Math.min(l.length - 1, da + Math.round(passi / 2))], freccia = (mezzo.x - (a.x + b.x) / 2) * -dir[1] + (mezzo.y - (a.y + b.y) / 2) * dir[0];
           const cx = (a.x + b.x) / 2, cy = (a.y + b.y) / 2, arcuato = Math.max(-w * .16, Math.min(w * .16, freccia));
           for (const scarto of [26, 33, 41, -28, -36, -46]) {
@@ -259,7 +260,7 @@ export const Disegno = (() => {
         const spazio = corpo * .18, w = larghezza(testo, corpo, spazio) * 1.04;
         for (let y = 60; y < H - 40; y += 12) for (let x = 30; x < W - w - 30; x += 14) {
           const g = arco([x, y], [x + w / 2, y - w * .05], [x + w, y]), k = costo(fascia(g, corpo), i => t.terra(i) ? 99 : Math.max(0, 1 - t.daTerra[i] / 40));
-          if (k < .35 && fatti.every(q => Math.hypot(x + w / 2 - q[0], y - q[1]) > (mondo ? 250 : 380)) && (!meglio || k < meglio.k)) meglio = {k, g, corpo, spazio};
+          if (k < .35 && fatti.every(q => hypot(x + w / 2 - q[0], y - q[1]) > (mondo ? 250 : 380)) && (!meglio || k < meglio.k)) meglio = {k, g, corpo, spazio};
         }
         if (meglio) break;
       }
@@ -296,7 +297,7 @@ export const Disegno = (() => {
       for (let da = 2; da + n < liscio.length; da += 3) {
         const l = [liscio[da], liscio[da + (n >> 1)], liscio[da + n]];
         if (l[0][0] > l[2][0]) l.reverse();
-        const d = Math.hypot(l[2][0] - l[0][0], l[2][1] - l[0][1]);
+        const d = hypot(l[2][0] - l[0][0], l[2][1] - l[0][1]);
         if (d < w * .98) continue;
         const nx = (l[2][1] - l[0][1]) / d, ny = -(l[2][0] - l[0][0]) / d;
         for (const q of [6, -15]) {
@@ -372,7 +373,7 @@ export const Disegno = (() => {
 
   /** Bordo graduato dell'ovale: una tacca ogni dieci gradi, numeri ogni trenta. */
   function bordoOvale(st, antica) {
-    const punto = (lato, lat, d) => { const a = lat * RAD; return [O.cx + lato * (O.B + (O.B + d) * Math.sqrt(1 - (a / (Math.PI / 2)) ** 2)), O.cy - (O.B + d) * a / (Math.PI / 2)]; };
+    const punto = (lato, lat, d) => { const a = lat * RAD; return [O.cx + lato * (O.B + (O.B + d) * Math.sqrt(1 - quad(a / (Math.PI / 2)))), O.cy - (O.B + d) * a / (Math.PI / 2)]; };
     let d = '', testi = '';
     if (antica) {
       for (const lato of [-1, 1]) for (let lat = -90, i = 0; lat < 90; lat += 10, i++) {
@@ -393,10 +394,10 @@ export const Disegno = (() => {
     const volto = `<path d="M-8-4q3-3 6 0M2-4q3-3 6 0M0-3v6q-2 1-2.5 0M-5 7.5q5 3.5 10 0"/><path d="M-5-2.2h.1M5-2.2h.1" stroke-width="2.2"/>`;
     let raggi = '';
     for (let k = 0; k < 16; k++) {
-      const a = k * Math.PI / 8, p = (b, l) => `${n1(Math.sin(a + b) * l)} ${n1(-Math.cos(a + b) * l)}`;
+      const a = k * Math.PI / 8, p = (b, l) => `${n1(sin(a + b) * l)} ${n1(-cos(a + b) * l)}`;
       raggi += k % 2 ? `<path d="M${p(-.13, 17)}Q${p(-.22, 26)} ${p(0, 29)}T${p(.06, 37)}Q${p(.2, 27)} ${p(.13, 17)}Z" fill="${st.rosso}"/>` : `<path d="M${p(-.19, 17)}L${p(0, 39)}L${p(.19, 17)}Z" fill="#d9a129"/>`;
     }
-    const stelle = [[24, -18, 4.5], [30, 4, 3.5], [20, 24, 4], [-29, -21, 3], [-32, 15, 3]].map(([x, y, l]) => `<path d="M${Array.from({length: 10}, (_, i) => { const q = i % 2 ? l * .42 : l, a = i * Math.PI / 5; return `${n1(x + Math.sin(a) * q)} ${n1(y - Math.cos(a) * q)}`; }).join('L')}Z" fill="#d9a129" stroke-width=".6"/>`).join('');
+    const stelle = [[24, -18, 4.5], [30, 4, 3.5], [20, 24, 4], [-29, -21, 3], [-32, 15, 3]].map(([x, y, l]) => `<path d="M${Array.from({length: 10}, (_, i) => { const q = i % 2 ? l * .42 : l, a = i * Math.PI / 5; return `${n1(x + sin(a) * q)} ${n1(y - cos(a) * q)}`; }).join('L')}Z" fill="#d9a129" stroke-width=".6"/>`).join('');
     const sfera = `<circle r="29"/><circle r="26.5"/><ellipse rx="28" ry="7"/><ellipse rx="28" ry="9.5"/><ellipse rx="9" ry="28" transform="rotate(23)"/><ellipse rx="28" ry="6" transform="rotate(-23)" stroke="${st.rosso}" stroke-width="1.8"/><path d="M-25-13q25 9 50 0M-25 13q25 9 50 0M-13-37L13 37" stroke-width=".7"/><circle r="4" fill="${st.rosso}"/><path d="M-3 29L-5 37H5L3 29" fill="${st.inchiostro}"/>`;
     return tondo(94, 92, `${raggi}<circle r="17" fill="#e6bd55"/>${volto}`)
       + tondo(W0 - 94, 92, `${stelle}<path d="M6-28A28 28 0 1 0 6 28Q-9 20-6 8L-1 5-5 2Q-9-16 6-28Z" fill="#f4ead0"/><path d="M-13-5q3-3 6 0M-11 11q3 2.5 6 .5"/><path d="M-10-2.6h.1" stroke-width="2"/>`)
@@ -439,7 +440,7 @@ export const Disegno = (() => {
       const {x, y} = t.rosa;
       if (mondo) sotto.push(`<path d="${ovale(0)}" fill="#cbc7a4"/>`);
       let rombi = '';
-      for (let k = 0; k < 32; k++) { const a = k * Math.PI / 16; rombi += `M${n1(x)} ${n1(y)}L${n1(x + Math.cos(a) * 1600)} ${n1(y + Math.sin(a) * 1600)}`; }
+      for (let k = 0; k < 32; k++) { const a = k * Math.PI / 16; rombi += `M${n1(x)} ${n1(y)}L${n1(x + cos(a) * 1600)} ${n1(y + sin(a) * 1600)}`; }
       if (!mondo) sotto.push(`<path d="${rombi}" stroke="${st.rosso}" stroke-width=".5" stroke-opacity=".28" fill="none"/>`);
       // tratteggio orizzontale d'incisione lungo la costa
       let tratti = '';
@@ -482,12 +483,12 @@ export const Disegno = (() => {
     /* ----- acque ----- */
     let corsi = '';
     for (const f of t.fiumi) {
-      const l = f.punti, grosso = p => Math.min(antica ? 4 : 3.4, .55 + Math.sqrt(p[2]) * .034), sin = [], des = [];
+      const l = f.punti, grosso = p => Math.min(antica ? 4 : 3.4, .55 + Math.sqrt(p[2]) * .034), sinistra = [], des = [];
       l.forEach((p, i) => {
-        const a = l[Math.max(0, i - 1)], b = l[Math.min(l.length - 1, i + 1)], m = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, g = grosso(p) * (mondo ? .7 : 1) / 2 * Math.min(1, .35 + (l.length - 1 - i) / 12);
-        sin.push([p[0] + (b[1] - a[1]) / m * g, p[1] - (b[0] - a[0]) / m * g]); des.push([p[0] - (b[1] - a[1]) / m * g, p[1] + (b[0] - a[0]) / m * g]);
+        const a = l[Math.max(0, i - 1)], b = l[Math.min(l.length - 1, i + 1)], m = hypot(b[0] - a[0], b[1] - a[1]) || 1, g = grosso(p) * (mondo ? .7 : 1) / 2 * Math.min(1, .35 + (l.length - 1 - i) / 12);
+        sinistra.push([p[0] + (b[1] - a[1]) / m * g, p[1] - (b[0] - a[0]) / m * g]); des.push([p[0] - (b[1] - a[1]) / m * g, p[1] + (b[0] - a[0]) / m * g]);
       });
-      corsi += chiusa([...sin, ...des.reverse()]);
+      corsi += chiusa([...sinistra, ...des.reverse()]);
     }
     sotto.push(`<g clip-path="url(#terra-${stile})"><path d="${corsi}" fill="${antica ? '#56737a' : st.inchiostro}"/></g>`);
     for (const l of t.laghi) {
@@ -507,7 +508,7 @@ export const Disegno = (() => {
     const metti = (x, y, s) => {
       const i = cella(x, y);
       if (!t.terra(i) || t.daMare[i] < 7 || t.lago[i] || !libero(x, y) || !libero(x, y - s * .7) || !libero(x - s * .5, y) || !libero(x + s * .5, y)) return;
-      if (t.citta.some(c => Math.abs(c.x - x) < s * .7 + 5 && y > c.y - 6 && y - s < c.y + 4) || monti.some(m => Math.hypot(m[0] - x, (m[1] - y) * 1.5) < (m[2] + s) * .4)) return;
+      if (t.citta.some(c => Math.abs(c.x - x) < s * .7 + 5 && y > c.y - 6 && y - s < c.y + 4) || monti.some(m => hypot(m[0] - x, (m[1] - y) * 1.5) < (m[2] + s) * .4)) return;
       monti.push([x, y, s]);
     };
     const taglia = (antica ? 28 : 34) * sc;
@@ -515,7 +516,7 @@ export const Disegno = (() => {
       for (let i = 0; i < l.length; i += mondo ? 3 : 4) metti(l[i].x + r.tra(-2, 2), l[i].y + 9 * l[i].f + r.tra(-2, 2), taglia * l[i].f * r.tra(.9, 1.15));
       for (let i = 1; i < l.length; i += mondo ? 2 : 3) for (const lato of [1, -1]) {
         const d = taglia * l[i].f * r.tra(.5, .85) * lato;
-        if (r() < .7) metti(l[i].x - Math.sin(l[i].a) * d, l[i].y + 6 + Math.cos(l[i].a) * d, taglia * l[i].f * r.tra(.4, .62));
+        if (r() < .7) metti(l[i].x - sin(l[i].a) * d, l[i].y + 6 + cos(l[i].a) * d, taglia * l[i].f * r.tra(.4, .62));
       }
     }
     for (const [x, y, s] of monti) figure.push([y, (antica ? monteAntico : monteTolkien)(x, y, s, mano(x, y))]);

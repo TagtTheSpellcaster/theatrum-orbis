@@ -6,7 +6,7 @@ App autonoma e leggera; il suo motore sarà incorporato in Orbis Fictus.
 **Confine:** Theatrum Orbis contiene la mappa, Orbis Fictus il mondo (schede, relazioni, date), Arcana Narrativa la storia.
 Non aggiungere qui descrizioni dei luoghi, cronologie o funzioni di scrittura.
 
-Il formato dei dati è in `FORMATO.md`: provvisorio fino alla 0.3, poi un contratto con Orbis Fictus da non modificare senza chiedere.
+Il formato dei dati è in `FORMATO.md`. È un contratto con Orbis Fictus: non modificarlo senza chiedere.
 
 ## Principi
 
@@ -21,8 +21,9 @@ Il formato dei dati è in `FORMATO.md`: provvisorio fino alla 0.3, poi un contra
 - HTML, CSS e JavaScript senza framework né dipendenze di esecuzione. Nessuna richiesta di rete, nessun account.
 - Sorgenti in `src/`, composti da `build.py` (solo libreria standard di Python 3) in un unico `docs/index.html`.
 - Non modificare mai `docs/` a mano.
-- **Motore:** `terreno.js` (geografia) e `disegno.js` (SVG come testo). Non usano la pagina, non hanno dipendenze e si modificano solo in questo repository.
+- **Motore:** `calcolo.js` (funzioni matematiche), `terreno.js` (geografia) e `disegno.js` (SVG come testo). Non usano la pagina, non hanno dipendenze e si modificano solo in questo repository.
 - **Modifiche a mano:** si applicano sopra la geografia del seme (`Terreno.applica`) e non devono spostare gli altri elementi.
+- **Stessa mappa in ogni browser:** nel motore niente `Math.sin`, `exp`, `log`, `hypot`, `pow` o `**`, che possono differire nell'ultima cifra. Usare `Calcolo`; una prova lo controlla.
 - **Versione del motore:** `MOTORE` in `terreno.js` aumenta quando lo stesso seme, con le stesse scelte, dà un'altra geografia. Una prova lo ricorda.
 - Logica dei dati e della vista separata dall'interfaccia: deve essere provabile senza browser.
 - Prove in `test/` (`node --test`). Eseguirle dopo ogni modifica.

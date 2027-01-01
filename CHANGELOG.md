@@ -1,5 +1,10 @@
 # Modifiche
 
+## 0.3.0 – 2027-01-01
+
+- Il formato dei file è stabile e documentato come contratto in `FORMATO.md`. I file della 0.1 e della 0.2 si aprono come prima.
+- Lo stesso seme dà la stessa mappa in ogni browser: il motore non usa più le funzioni matematiche del browser, che possono differire nelle ultime cifre. Le mappe restano quelle della 0.2.
+
 ## 0.2.1 – 2027-01-01
 
 - Il doppio clic su un nome o su una città apre la scrittura sulla mappa, al posto del nome, invece di rimandare ai comandi. Da tastiera basta `Invio`.

@@ -1,20 +1,40 @@
 # Formato dei dati
 
-**Provvisorio.** Diventa stabile con la versione 0.3; fino ad allora può cambiare.
+**Stabile dalla versione 0.3.** È un contratto con Orbis Fictus: non si modifica senza l'approvazione dell'autore.
 
 Un file `.theatrum.json` è un oggetto JSON in UTF-8. Non contiene il disegno, ma le scelte che lo ricreano.
 
+```json
+{
+  "formato": "theatrum-orbis",
+  "versioneFormato": 1,
+  "motore": 1,
+  "seme": "orbis",
+  "forma": "costa",
+  "montagne": 5,
+  "foreste": 5,
+  "stile": "tolkien",
+  "nomi": true,
+  "modifiche": {
+    "citta/Toredria": {"nome": "Minas Alta", "punto": [704.5, 597.6]},
+    "catene/Monti di Torona": {"scritta": [492.4, 778.9]}
+  }
+}
+```
+
 | Campo | Tipo | Significato |
 |---|---|---|
-| `formato` | `"theatrum-orbis"` | Riconosce il file |
-| `versioneFormato` | intero, ora `1` | Una versione maggiore di quella nota non viene aperta |
-| `motore` | intero, ora `1` | Versione della geografia con cui la mappa è stata creata |
-| `seme` | testo, al massimo 40 caratteri | Lo stesso seme ricrea la stessa mappa |
+| `formato` | `"theatrum-orbis"` | Riconosce il file. Obbligatorio |
+| `versioneFormato` | intero, ora `1` | Versione di questo contratto. Obbligatorio |
+| `motore` | intero positivo, ora `1` | Versione della geografia con cui la mappa è stata creata |
+| `seme` | testo, al massimo 40 caratteri | Distingue maiuscole, accenti e spazi |
 | `forma` | `costa`, `orientale`, `continente`, `interno`, `arcipelago`, `planisfero` | |
 | `montagne`, `foreste` | interi da 0 a 10 | |
 | `stile` | `tolkien`, `antica` | Cambia il disegno, non la geografia |
 | `nomi` | vero o falso | Mostra i nomi |
 | `modifiche` | oggetto, può mancare | Nomi e posti cambiati a mano |
+
+I limiti di lunghezza contano le unità UTF-16, come `length` in JavaScript.
 
 ## Modifiche a mano
 
@@ -27,11 +47,31 @@ I tipi sono `titolo`, `continenti`, `stati`, `citta`, `mari`, `catene`, `boschi`
 | `punto` | `[x, y]` | Nuovo posto di una città |
 | `scritta` | `[x, y]` | Centro della linea di base del nome. Per le città è la distanza dalla città, per gli altri un punto della mappa |
 
-Le misure sono quelle del disegno: 1200 di larghezza, 840 di altezza, origine in alto a sinistra.
+Le misure sono quelle del disegno: 1200 di larghezza, 840 di altezza, origine in alto a sinistra. Sono ammessi valori fra -5000 e 5000, estremi esclusi.
 Una modifica che non trova il suo elemento si conserva e l'app la elenca.
+
+## Che cosa è garantito
+
+- **Stessa mappa.** `motore`, `seme`, `forma`, `montagne` e `foreste` determinano la geografia: posti, confini, fiumi e nomi originali. Il risultato è lo stesso in ogni browser.
+- **Chiavi fisse.** La chiave di un elemento non cambia quando cambiano il suo nome, il suo posto o lo stile, ed è unica nella mappa. Un'altra app può usarla per indicare un luogo. Vale finché non cambia uno dei cinque campi qui sopra.
+- **Disegno libero.** L'aspetto (tratti, colori, posizione automatica delle scritte) può cambiare fra una versione e l'altra dell'app senza che cambi `motore`.
+
+Il seme da solo non basta: con un `motore` diverso la geografia può cambiare. L'app contiene solo il motore attuale: apre comunque il file e avvisa.
 
 ## Regole di lettura
 
-- Un campo mancante o non valido prende il valore predefinito e l'app lo segnala.
-- I campi sconosciuti si conservano così come sono.
-- Il seme da solo non basta: con un `motore` diverso la geografia può cambiare. L'app apre comunque il file e avvisa.
+- Si rifiuta un file che non è JSON, che non ha `formato` e `versioneFormato` validi o che ha una `versioneFormato` maggiore di quella nota.
+- Un campo mancante o non valido prende il valore predefinito (quelli dell'esempio, senza modifiche) e l'app lo segnala. Solo `modifiche` può mancare senza segnalazione.
+- Di una modifica si scartano solo le parti non valide, e l'app lo segnala.
+- I campi sconosciuti si conservano così come sono, anche dentro una modifica.
+- L'apertura non cambia il file.
+
+## Come può cambiare
+
+- Un campo facoltativo nuovo, che le versioni precedenti possono ignorare e conservare, non aumenta `versioneFormato`.
+- Un campo tolto, rinominato, con un altro significato o con nuovi valori ammessi la aumenta. L'app continua a leggere le versioni precedenti.
+- Un'altra geografia a parità di scelte aumenta `motore`, non `versioneFormato`.
+
+## Uso da altre app
+
+Chi incorpora una mappa conserva l'oggetto intero, compresi i campi che non conosce, e per disegnarla usa il motore di questo repository senza modificarlo.

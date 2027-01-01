@@ -9,12 +9,17 @@ const FORME = Object.keys(Terreno.FORME);
 const IMPRONTE = {motore: 1, valori: {
   costa: '8faa705f7c20', orientale: '1d56724d0636', continente: '25b59dacfee2', interno: 'fb528d160751', arcipelago: '2d9b9d58a350', planisfero: '68faf1a45c05',
 }};
+// Tutte le cifre dei calcoli: devono coincidere in ogni browser. Possono cambiare senza toccare MOTORE solo se le altre impronte restano uguali.
+const ESATTE = {costa: '9cb8c6781ce6', orientale: '125650b776b5', continente: '4ed4e4257097', interno: '117ccf7da7a5', arcipelago: '51f4eb5cb6b0', planisfero: '38a2a34dd03d'};
+const esatta = t => createHash('sha1').update(JSON.stringify([t.citta.map(c => [c.nome, c.x, c.y]), [...t.campo], [...t.stato], [...t.portata], t.strade, t.fiumi.map(f => f.punti)])).digest('hex').slice(0, 12);
 const impronta = t => createHash('sha1').update(JSON.stringify([t.titolo, t.citta.map(c => [c.nome, Math.round(c.x), Math.round(c.y), c.rango]),
   t.catene.map(c => c.linea.length), t.fiumi.map(f => f.celle.length), t.stati.map(s => s.nome)])).digest('hex').slice(0, 12);
 
 test('la geografia di un seme non cambia senza cambiare MOTORE', () => {
   assert.equal(MOTORE, IMPRONTE.motore);
-  assert.deepEqual(Object.fromEntries(FORME.map(f => [f, impronta(Terreno.crea({seme: 'orbis', forma: f}))])), IMPRONTE.valori);
+  const mappe = FORME.map(f => [f, Terreno.crea({seme: 'orbis', forma: f})]);
+  assert.deepEqual(Object.fromEntries(mappe.map(([f, t]) => [f, impronta(t)])), IMPRONTE.valori);
+  assert.deepEqual(Object.fromEntries(mappe.map(([f, t]) => [f, esatta(t)])), ESATTE);
 });
 
 test('senza nomi restano solo titolo e gradi', () => {
