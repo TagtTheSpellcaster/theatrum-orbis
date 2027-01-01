@@ -1,0 +1,56 @@
+/* Palette di Arcana Narrativa. --bordo delimita i campi: contrasto di almeno 3:1 con --pan */
+:root{color-scheme:light;--bg:#efece6;--pan:#faf8f5;--ink:#2b2b2b;--mut:#625f58;--line:#d9d4ca;--bordo:#8a857b;--acc:#4a5a70;--on:#faf8f5;--warn:#8a5a14}
+:root[data-tema=scuro]{color-scheme:dark;--bg:#1b1c1e;--pan:#242527;--ink:#d8d5ce;--mut:#a09d96;--line:#3b3c40;--bordo:#7d7e84;--acc:#a3b4cb;--on:#1b1c1e;--warn:#d3a356}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;height:100vh;height:100dvh;display:flex;flex-direction:column;background:var(--bg);color:var(--ink);font:15px/1.45 system-ui,sans-serif}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.salta{position:absolute;left:-999px}
+.salta:focus{left:8px;top:8px;z-index:9;background:var(--pan);color:var(--acc);padding:6px 10px}
+.nascosto{position:absolute;width:1px;height:1px;margin:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+header{background:var(--pan);border-bottom:1px solid var(--line);padding:8px 16px;display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+h1{font-size:17px;margin:0 8px 0 0}
+h2{font-size:15px;margin:0 0 4px}
+#salvato{margin-left:auto;overflow-wrap:anywhere}
+button,select,input{font:inherit;color:inherit;background:var(--pan);border:1px solid var(--bordo);border-radius:6px;padding:6px 10px}
+button{cursor:pointer}
+button:disabled{opacity:.5;cursor:default}
+.pri{background:var(--acc);color:var(--on);border-color:var(--acc)}
+select,input{width:100%}
+input[type=range]{padding:0;accent-color:var(--acc)}
+input[type=radio],input[type=checkbox]{width:auto;margin:0;accent-color:var(--acc)}
+label,legend{display:block;font-size:13px;color:var(--mut)}
+label>input,label>select{margin-top:3px;color:var(--ink);font-size:15px}
+.riga{display:flex;justify-content:space-between}
+.spunta{display:flex;gap:6px;align-items:center;font-size:15px;color:var(--ink);padding:3px 0}
+.spunta>input{margin:0}
+fieldset{border:0;margin:0;padding:0}
+legend{padding:0}
+.mut{color:var(--mut);font-size:13px}
+main{flex:1;min-height:0;display:grid;grid-template-columns:240px minmax(0,1fr);gap:16px;padding:16px}
+.card{background:var(--pan);border:1px solid var(--line);border-radius:8px;padding:16px}
+#comandi{display:flex;flex-direction:column;gap:12px;overflow:auto}
+#comandi>*{flex:none}
+#comandi p{margin:-8px 0 0}
+#comandi ul{margin:0;padding-left:18px;font-size:13px}
+#tavola{display:flex;flex-direction:column;gap:8px;min-height:0;min-width:0}
+#riquadro{position:relative;flex:1;min-height:0;overflow:hidden;border:1px solid var(--line);border-radius:8px;background:var(--pan);touch-action:none;cursor:grab;user-select:none}
+#riquadro:active{cursor:grabbing}
+#foglio{position:absolute;left:0;top:0;transform-origin:0 0}
+#foglio.mosso{will-change:transform}
+#foglio svg{display:block}
+#attesa{position:absolute;left:50%;top:12px;transform:translateX(-50%);margin:0;padding:6px 14px;max-width:90%;background:var(--pan);border:1px solid var(--bordo);border-radius:6px}
+#zoom{display:flex;justify-content:flex-end;gap:6px}
+#zoom button{min-width:36px}
+dialog{max-width:32rem;background:var(--pan);color:var(--ink);border:1px solid var(--bordo);border-radius:8px;padding:20px}
+dialog::backdrop{background:#0008}
+dialog h2{font-size:18px}
+footer{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 16px;padding:8px 16px;border-top:1px solid var(--line);color:var(--mut);font-size:13px}
+@media (max-width:760px){
+  body{height:auto;min-height:100vh}
+  main{display:flex;flex-direction:column-reverse;padding:8px;gap:8px}
+  #comandi{overflow:visible}
+  #tavola{flex:none;height:min(75vh,90vw)}
+  header{padding:8px}
+  #salvato{margin-left:0}
+}

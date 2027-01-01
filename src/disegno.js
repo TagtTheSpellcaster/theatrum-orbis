@@ -1,0 +1,484 @@
+// Motore: disegna in SVG la geografia di terreno.js. Restituisce testo: non usa la pagina.
+import {Terreno} from './terreno.js';
+
+export const Disegno = (() => {
+  const T = Terreno;
+  const STILI = {
+    tolkien: {
+      nome: 'Tolkien', carta: '#f3ead2', mare: '#f3ead2', monte: '#f6eed9', inchiostro: '#221d18', rosso: '#a3271b', strada: '#a3271b',
+      font: "'Palatino Linotype','Book Antiqua',Palatino,'URW Palladio L',serif", ruvido: 1.5, macchia: .1,
+    },
+    antica: {
+      nome: 'Mappa antica', carta: '#e9d6a6', mare: '#d8cda6', monte: '#dcc08a', inchiostro: '#4a3018', rosso: '#8c2f1c', strada: '#8a5a32',
+      font: "'Palatino Linotype','Book Antiqua',Palatino,'URW Palladio L',serif", ruvido: 1.1, macchia: .34,
+    },
+  };
+  const TINTE = ['#c8553d', '#6f8f4e', '#d9a129', '#5b7f93', '#9a5f86'];
+  const n1 = x => (Math.round(x * 10) / 10).toString();
+  const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+  const linea = l => 'M' + l.map(p => `${n1(p[0])} ${n1(p[1])}`).join('L');
+  const chiusa = l => linea(l) + 'Z';
+  const ammorbidisci = l => l.map((p, i) => { const a = l[(i || l.length) - 1], b = l[(i + 1) % l.length]; return [(a[0] + 2 * p[0] + b[0]) / 4, (a[1] + 2 * p[1] + b[1]) / 4]; });
+  const larghezza = (t, corpo, spazio = 0) => [...t].reduce((s, c) => s + (c === ' ' ? .28 : /[MW]/.test(c) ? .95 : /[A-Z]/.test(c) ? .7 : /[iljtfr]/.test(c) ? .36 : .53), 0) * corpo + t.length * spazio;
+
+  /* ---------- simboli ---------- */
+
+  function monteTolkien(x, y, s, r) {
+    const h = s * r.tra(1, 1.25), a = s * r.tra(.62, .75), b = s * r.tra(.62, .8), cx = x + s * r.tra(-.08, .08), v = y - h, j = () => s * r.tra(-.045, .045);
+    const sin = [[x - a, y], [x - a * .62 + j(), y - h * .3 + j()], [x - a * .32 + j(), y - h * .62 + j()], [cx, v]];
+    const des = [[cx, v], [x + b * .24 + j(), y - h * .7 + j()], [x + b * .6 + j(), y - h * .34 + j()], [x + b, y]];
+    let d = linea([...sin, ...des.slice(1)]), ombra = '';
+    // il crinale scende dalla cima; i tratti d'ombra partono da lì, paralleli al versante destro
+    const piede = [x + s * r.tra(-.08, .1), y - h * .12], n = Math.max(3, Math.round(s / 3.6));
+    const crinale = t => [cx + (piede[0] - cx) * t + Math.sin(t * 7) * s * .035, v + (piede[1] - v) * t];
+    d += linea([0, .25, .5, .75, 1].map(crinale));
+    for (let k = 1; k <= n; k++) {
+      const t = k / (n + .6), p = crinale(t), l = Math.min((y - p[1]) / h, .2 + .34 * t + r.tra(-.04, .06));
+      ombra += linea([p, [p[0] + (x + b - cx) * l, p[1] + h * l]]);
+    }
+    if (s > 13) { const t = r.tra(.3, .45); ombra += linea([[cx - a * t, v + h * (t + .12)], [cx - a * (t - .06), v + h * (t + .3)]]); }
+    return `<path class="m" d="${linea([...sin, ...des.slice(1)])}Z" stroke="none"/><path class="t" d="${d}"/><path class="o" d="${ombra}"/>`;
+  }
+
+  function monteAntico(x, y, s, r) {
+    const h = s * r.tra(.85, 1.1), a = s * r.tra(.66, .8), b = s * r.tra(.66, .8), cx = x + s * r.tra(-.1, .06), v = y - h;
+    const sin = `M${n1(x - a)} ${n1(y)}C${n1(x - a * .5)} ${n1(y - h * .25)} ${n1(cx - a * .42)} ${n1(v + h * .04)} ${n1(cx)} ${n1(v)}`;
+    const des = `C${n1(cx + b * .3)} ${n1(v + h * .1)} ${n1(x + b * .5)} ${n1(y - h * .3)} ${n1(x + b)} ${n1(y)}`;
+    const ombra = `M${n1(cx)} ${n1(v)}${des}Q${n1(x + b * .45)} ${n1(y - h * .02)} ${n1(x + b * .12)} ${n1(y - h * .06)}Q${n1(cx + s * .14)} ${n1(y - h * .5)} ${n1(cx)} ${n1(v)}Z`;
+    let tratti = '';
+    const n = Math.max(2, Math.round(s / 4));
+    for (let k = 1; k <= n; k++) { const t = k / (n + 1), X = cx + (b * .8) * t, Y = v + h * (t * .85 + .05); tratti += `M${n1(X)} ${n1(Y)}q${n1(s * .02)} ${n1(h * .12)} ${n1(-s * .04)} ${n1(Math.min(h * .3, y - Y))}`; }
+    return `<path class="m" d="${sin}${des}Z" stroke="none"/><path class="w" d="${ombra}"/><path class="t" d="${sin}${des}"/><path class="o" d="${tratti}"/>`;
+  }
+
+  const colle = (x, y, s, r, antica) => {
+    const a = s * r.tra(.8, 1.1), h = s * r.tra(.45, .65);
+    const arco = `M${n1(x - a)} ${n1(y)}Q${n1(x - a * .1)} ${n1(y - h * 2)} ${n1(x + a)} ${n1(y)}`;
+    return `<path class="m" d="${arco}Z" stroke="none"/>${antica ? `<path class="w" d="M${n1(x)} ${n1(y - h)}Q${n1(x + a * .5)} ${n1(y - h)} ${n1(x + a)} ${n1(y)}L${n1(x + a * .2)} ${n1(y)}Z"/>` : ''}<path class="t" d="${arco}"/><path class="o" d="M${n1(x + a * .3)} ${n1(y - h * .78)}l${n1(a * .2)} ${n1(h * .5)}M${n1(x + a * .55)} ${n1(y - h * .5)}l${n1(a * .14)} ${n1(h * .35)}"/>`;
+  };
+
+  function albero(x, y, s, r, antica) {
+    const w = s * r.tra(.48, .6), h = s * r.tra(.95, 1.15), v = y - s * .3;
+    const chioma = `M${n1(x - w)} ${n1(v)}q${n1(-w * .45)} ${n1(-h * .42)} ${n1(w * .35)} ${n1(-h * .55)}q${n1(w * .6)} ${n1(-h * .5)} ${n1(w * 1.15)} ${n1(-h * .05)}q${n1(w * .75)} ${n1(h * .2)} ${n1(w * .5)} ${n1(h * .6)}q${n1(-w)} ${n1(h * .22)} ${n1(-w * 2)} 0Z`;
+    const ombra = antica ? `M${n1(x + w * .2)} ${n1(v)}q${n1(w * .6)} ${n1(-h * .2)} ${n1(w * .45)} ${n1(-h * .7)}` : `M${n1(x + w * .25)} ${n1(v - h * .1)}l${n1(w * .55)} ${n1(-h * .2)}M${n1(x + w * .3)} ${n1(v - h * .32)}l${n1(w * .5)} ${n1(-h * .18)}`;
+    return `<path class="t a" d="M${n1(x)} ${n1(y)}V${n1(v)}${chioma}"/><path class="o" d="${ombra}"/>`;
+  }
+
+  function centro(c, st, antica) {
+    const {x, y, rango} = c, X = n1(x), Y = n1(y);
+    if (!antica) return rango === 0 ? `<circle cx="${X}" cy="${Y}" r="4.6" fill="${st.carta}" stroke="${st.rosso}" stroke-width="1.5"/><circle cx="${X}" cy="${Y}" r="1.9" fill="${st.rosso}"/>`
+      : rango === 1 ? `<circle cx="${X}" cy="${Y}" r="2.9" fill="${st.rosso}" stroke="${st.carta}" stroke-width=".8"/>`
+        : `<circle cx="${X}" cy="${Y}" r="2.3" fill="${st.carta}" stroke="${st.inchiostro}" stroke-width="1.1"/>`;
+    const casa = (a, b, l, h, tetto) => `<path d="M${n1(x + a)} ${n1(y + b)}v${-h}h${l}v${h}z" fill="#f2e3bd"/><path d="M${n1(x + a - .7)} ${n1(y + b - h)}l${n1(l / 2 + .7)} ${-tetto}l${n1(l / 2 + .7)} ${tetto}z" fill="${st.rosso}"/>`;
+    const punto = `<circle cx="${X}" cy="${Y}" r="1.7" fill="#f2e3bd"/>`;
+    return `<g stroke="${st.inchiostro}" stroke-width=".8" stroke-linejoin="round">${rango === 0 ? casa(-9, -1, 5, 7, 4) + casa(4, -1, 5, 7, 4) + casa(-3, -1, 6, 11, 6) + casa(-5, 0, 10, 4, 2) : rango === 1 ? casa(-5, -1, 4, 5, 3) + casa(0, -1, 4, 8, 5) : ''}${punto}</g>`;
+  }
+
+  function rosa(x, y, r, st, antica) {
+    const petali = (da, lungo, corto) => [0, 1, 2, 3].map(k => {
+      const a = da + k * Math.PI / 2, p = (b, l) => `${n1(Math.sin(a + b) * l)} ${n1(-Math.cos(a + b) * l)}`;
+      return `<path d="M0 0L${p(-Math.PI / 4, corto)}L${p(0, lungo)}Z" fill="${st.carta}"/><path d="M0 0L${p(Math.PI / 4, corto)}L${p(0, lungo)}Z" fill="${antica && da ? st.rosso : st.inchiostro}"/>`;
+    }).join('');
+    const g = antica ? `<circle r="${n1(r * .62)}" fill="${st.carta}" fill-opacity=".6"/><circle r="${n1(r * .56)}" fill="none"/>${petali(Math.PI / 4, r * .7, r * .2)}${petali(0, r, r * .22)}<circle r="${n1(r * .1)}" fill="${st.carta}"/>`
+      : `<path d="M0 ${n1(r * .8)}V${n1(-r * .8)}M${n1(-r * .5)} 0H${n1(r * .5)}" fill="none"/>${petali(0, r * .55, r * .1)}`;
+    return `<g transform="translate(${n1(x)} ${n1(y)})" stroke="${st.inchiostro}" stroke-width=".8" stroke-linejoin="round">${g}<text y="${n1(-r - 4)}" text-anchor="middle" font-size="${n1(r * .34 + 3)}" fill="${st.inchiostro}" stroke="none">N</text></g>`;
+  }
+
+  const nave = (x, y, st) => `<g transform="translate(${n1(x)} ${n1(y)})" stroke="${st.inchiostro}" stroke-width=".9" stroke-linejoin="round" stroke-linecap="round" fill="${st.carta}">
+<path d="M-18 0Q-16 8 -10 9H10Q16 7 20-4L13-1H-11L-13-6H-19Z"/><path d="M-9-2V-24M2-2V-31M12-2V-22" fill="none"/><path d="M-14-20Q-7-14-13-7H-4Q0-14-5-20ZM-4-27Q4-18-3-7H8Q12-18 7-27ZM8-19Q13-14 9-8H16Q19-14 15-19Z"/>
+<path d="M2-31l7-2-7-2M-9-24l6-1.5-6-1.5" fill="${st.rosso}"/><path d="M-14 3H15M-26 12q4-3 8 0t8 0 8 0 8 0 8 0 8 0M-19 16q4-3 8 0t8 0 8 0 8 0" fill="none" stroke-width=".7"/></g>`;
+
+  /* ---------- planisfero ---------- */
+
+  const W0 = 1200, RAD = Math.PI / 180, O = T.Ovale;
+  const ovale = d => `M${O.cx - O.B} ${O.cy - O.B - d}H${O.cx + O.B}a${O.B + d} ${O.B + d} 0 0 1 0 ${2 * (O.B + d)}H${O.cx - O.B}a${O.B + d} ${O.B + d} 0 0 1 0 ${-2 * (O.B + d)}Z`;
+  const parallelo = lat => { const a = O.punto(lat * RAD, -Math.PI), b = O.punto(lat * RAD, Math.PI); return `M${n1(a[0])} ${n1(a[1])}H${n1(b[0])}`; };
+
+  function reticolo(st, antica) {
+    let fine = '', forte = '';
+    for (let lon = -150; lon <= 150; lon += 30) fine += linea(Array.from({length: 37}, (_, i) => O.punto((i * 5 - 90) * RAD, lon * RAD)));
+    for (const lat of [-60, -30, 30, 60]) fine += parallelo(lat);
+    for (const lat of [-66.6, -23.4, 23.4, 66.6]) forte += parallelo(lat);
+    const c = antica ? st.rosso : st.inchiostro, o = antica ? .5 : .32;
+    return `<g fill="none" stroke="${c}"><path d="${fine}" stroke-width=".55" stroke-opacity="${o * .85}"/><path d="${forte}" stroke-width=".8" stroke-opacity="${o}" stroke-dasharray="7 3 1.5 3"/><path d="${parallelo(0)}" stroke-width="1.3" stroke-opacity="${o * 1.25}"/></g>`;
+  }
+
+  /** Bordo graduato dell'ovale: una tacca ogni dieci gradi, numeri ogni trenta. */
+  function bordoOvale(st, antica) {
+    const punto = (lato, lat, d) => { const a = lat * RAD; return [O.cx + lato * (O.B + (O.B + d) * Math.sqrt(1 - (a / (Math.PI / 2)) ** 2)), O.cy - (O.B + d) * a / (Math.PI / 2)]; };
+    let d = '', testi = '';
+    if (antica) {
+      for (const lato of [-1, 1]) for (let lat = -90, i = 0; lat < 90; lat += 10, i++) {
+        if ((i + (lato > 0)) % 2) continue;
+        const l = Array.from({length: 11}, (_, j) => lat + j);
+        d += chiusa([...l.map(g => punto(lato, g, 3)), ...l.reverse().map(g => punto(lato, g, 9))]);
+      }
+      for (let i = 0; i < 18; i += 2) { const w = O.B / 9; d += `M${n1(O.cx - O.B + i * w)} ${O.cy - O.B - 9}h${n1(w)}v6h${n1(-w)}zM${n1(O.cx - O.B + (i + 1) * w)} ${O.cy + O.B + 3}h${n1(w)}v6h${n1(-w)}z`; }
+    }
+    for (const lato of [-1, 1]) for (const lat of [-60, -30, 0, 30, 60]) { const q = punto(lato, lat, antica ? 15 : 10); testi += `<text x="${n1(q[0])}" y="${n1(q[1] + 3)}" font-size="9" text-anchor="${lato < 0 ? 'end' : 'start'}">${Math.abs(lat)}°</text>`; }
+    const giri = antica ? [[0, 1.4], [3, .7], [9, .7], [12, 1.6]] : [[0, 1.8], [5, .7]];
+    return `<path d="${ovale(antica ? 12 : 5)}${ovale(0)}" fill="${st.carta}" fill-rule="evenodd"/><path d="${d}" fill="${st.inchiostro}"/>${giri.map(([g, w]) => `<path d="${ovale(g)}" fill="none" stroke="${st.inchiostro}" stroke-width="${w}"/>`).join('')}${testi}`;
+  }
+
+  /** Sole, luna e sfera armillare negli angoli liberi. */
+  function astri(st) {
+    const tondo = (x, y, dentro) => `<g transform="translate(${x} ${y})" stroke="${st.inchiostro}" stroke-width=".9" stroke-linejoin="round" stroke-linecap="round" fill="none"><circle r="46" fill="#efdfb4" stroke-width="1.6"/><circle r="42.5" stroke="${st.rosso}" stroke-width=".8"/>${dentro}</g>`;
+    const volto = `<path d="M-8-4q3-3 6 0M2-4q3-3 6 0M0-3v6q-2 1-2.5 0M-5 7.5q5 3.5 10 0"/><path d="M-5-2.2h.1M5-2.2h.1" stroke-width="2.2"/>`;
+    let raggi = '';
+    for (let k = 0; k < 16; k++) {
+      const a = k * Math.PI / 8, p = (b, l) => `${n1(Math.sin(a + b) * l)} ${n1(-Math.cos(a + b) * l)}`;
+      raggi += k % 2 ? `<path d="M${p(-.13, 17)}Q${p(-.22, 26)} ${p(0, 29)}T${p(.06, 37)}Q${p(.2, 27)} ${p(.13, 17)}Z" fill="${st.rosso}"/>` : `<path d="M${p(-.19, 17)}L${p(0, 39)}L${p(.19, 17)}Z" fill="#d9a129"/>`;
+    }
+    const stelle = [[24, -18, 4.5], [30, 4, 3.5], [20, 24, 4], [-29, -21, 3], [-32, 15, 3]].map(([x, y, l]) => `<path d="M${Array.from({length: 10}, (_, i) => { const q = i % 2 ? l * .42 : l, a = i * Math.PI / 5; return `${n1(x + Math.sin(a) * q)} ${n1(y - Math.cos(a) * q)}`; }).join('L')}Z" fill="#d9a129" stroke-width=".6"/>`).join('');
+    const sfera = `<circle r="29"/><circle r="26.5"/><ellipse rx="28" ry="7"/><ellipse rx="28" ry="9.5"/><ellipse rx="9" ry="28" transform="rotate(23)"/><ellipse rx="28" ry="6" transform="rotate(-23)" stroke="${st.rosso}" stroke-width="1.8"/><path d="M-25-13q25 9 50 0M-25 13q25 9 50 0M-13-37L13 37" stroke-width=".7"/><circle r="4" fill="${st.rosso}"/><path d="M-3 29L-5 37H5L3 29" fill="${st.inchiostro}"/>`;
+    return tondo(94, 92, `${raggi}<circle r="17" fill="#e6bd55"/>${volto}`)
+      + tondo(W0 - 94, 92, `${stelle}<path d="M6-28A28 28 0 1 0 6 28Q-9 20-6 8L-1 5-5 2Q-9-16 6-28Z" fill="#f4ead0"/><path d="M-13-5q3-3 6 0M-11 11q3 2.5 6 .5"/><path d="M-10-2.6h.1" stroke-width="2"/>`)
+      + tondo(W0 - 94, 756, sfera);
+  }
+
+  /* ---------- mappa ---------- */
+
+
+  function disegna(t, stile, opzioni = {}) {
+    const st = STILI[stile], antica = stile === 'antica', {W, H, P, N, px, py, cella} = t, r = T.creaCaso(`${t.seme}/${stile}`);
+    const nomi = opzioni.nomi !== false, statistica = {senzaPosto: []};
+    const coste = t.contorni(t.campo).map(ammorbidisci), terra = coste.map(chiusa).join('');
+    const sotto = [], sopra = [], defs = [], {mondo, scala: sc} = t;
+    if (mondo) defs.push(`<clipPath id="ovale-${stile}"><path d="${ovale(0)}"/></clipPath>`);
+
+    /* ----- posto per i nomi: una griglia delle celle già occupate ----- */
+    const occupato = new Uint8Array(N), peso = new Float32Array(N), segna = (x, y, m, k) => {
+      for (let b = -m; b <= m; b += P) for (let a = -m; a <= m; a += P) { const i = cella(x + a, y + b); peso[i] = Math.max(peso[i], k); }
+    };
+    for (let i = 0; i < N; i++) peso[i] = (t.rilievo[i] > .2 ? 3 : t.rilievo[i] > .1 ? .6 : 0) + (t.bosco[i] ? .25 : 0) + (t.terra(i) ? t.daMare[i] < 6 ? 2 : 0 : t.daTerra[i] < 6 ? 1.5 : 0);
+    for (const l of t.strade) for (const p of l) segna(...p, 0, .7);
+    for (const f of t.fiumi) for (const p of f.punti) segna(p[0], p[1], 0, 1);
+    const occupa = punti => { for (const [x, y] of punti) occupato[cella(x, y)] = 1; };
+    const riquadro = (x, y, w, h) => { const l = []; for (let b = y; b < y + h + P; b += P) for (let a = x; a < x + w + P; a += P) l.push([Math.min(a, x + w), Math.min(b, y + h)]); return l; };
+    const costo = (punti, extra) => {
+      let s = 0;
+      for (const [x, y] of punti) {
+        if (!t.dentro(x, y, 22)) return Infinity;
+        const i = cella(x, y);
+        if (occupato[i]) return Infinity;
+        s += peso[i] + (extra ? extra(i) : 0);
+      }
+      return s / punti.length;
+    };
+    occupa(riquadro(t.cartiglio.x, t.cartiglio.y, t.cartiglio.w, t.cartiglio.h));
+    occupa(riquadro(t.rosa.x - t.rosa.r, t.rosa.y - t.rosa.r * 1.4, t.rosa.r * 2, t.rosa.r * 2.4));
+    for (const c of t.citta) occupa(antica && c.rango < 2 ? riquadro(c.x - 9, c.y - (c.rango ? 14 : 18), 18, c.rango ? 16 : 20) : riquadro(c.x - 4, c.y - 4, 8, 8));
+
+    const scritte = [];
+    let curve = 0;
+    const alone = antica ? `stroke="${st.carta}" stroke-opacity=".75"` : `stroke="${st.carta}"`;
+    const scrivi = (testo, x, y, corpo, attributi = '') => scritte.push(`<text x="${n1(x)}" y="${n1(y)}" font-size="${corpo}" ${alone} stroke-width="${n1(2 + corpo * .09)}" ${attributi}>${esc(testo)}</text>`);
+    /** Scrive lungo una curva; i punti vanno da sinistra a destra. */
+    const scriviCurvo = (testo, l, corpo, spazio, attributi = '') => {
+      const id = `via-${stile}-${curve++}`, [a, b, c] = [l[0], l[l.length >> 1], l.at(-1)];
+      const k = [2 * b[0] - (a[0] + c[0]) / 2, 2 * b[1] - (a[1] + c[1]) / 2];
+      defs.push(`<path id="${id}" d="M${n1(a[0])} ${n1(a[1])}Q${n1(k[0])} ${n1(k[1])} ${n1(c[0])} ${n1(c[1])}"/>`);
+      scritte.push(`<text font-size="${corpo}" letter-spacing="${n1(spazio)}" ${alone} stroke-width="${n1(2 + corpo * .09)}" ${attributi}><textPath href="#${id}" startOffset="50%" text-anchor="middle">${esc(testo)}</textPath></text>`);
+    };
+    const arco = (a, b, c, n = 24) => Array.from({length: n + 1}, (_, i) => {
+      const s = i / n, k = [2 * b[0] - (a[0] + c[0]) / 2, 2 * b[1] - (a[1] + c[1]) / 2];
+      return [0, 1].map(d => (1 - s) ** 2 * a[d] + 2 * s * (1 - s) * k[d] + s * s * c[d]);
+    });
+    const fascia = (l, corpo) => l.flatMap(([x, y], i) => {
+      const [a, b] = [l[Math.max(0, i - 1)], l[Math.min(l.length - 1, i + 1)]], m = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, nx = (b[1] - a[1]) / m, ny = -(b[0] - a[0]) / m;
+      return [-.15, .15, .45, .8].map(k => [x + nx * k * corpo, y + ny * k * corpo]);
+    });
+
+    const nomina = c => {
+      const corpo = (mondo ? [12, 10] : [15, 12.5, 11])[c.rango], w = larghezza(c.nome, corpo), h = corpo * .75, d = antica && c.rango < 2 ? 11 : 7, su = antica && c.rango < 2 ? 20 : 8;
+      const posti = [[c.x + d, c.y + h / 2], [c.x - d - w, c.y + h / 2], [c.x - w / 2, c.y - su], [c.x - w / 2, c.y + h + 7], [c.x + d - 2, c.y - 5], [c.x + d - 2, c.y + h + 4], [c.x - d + 2 - w, c.y - 5], [c.x - d + 2 - w, c.y + h + 4]]
+        .map(([x, y], i) => ({x, y, k: costo(riquadro(x, y - h, w, h + 2)) + i * .06})).sort((a, b) => a.k - b.k);
+      const p = posti[0];
+      if (p.k === Infinity) return statistica.senzaPosto.push(c.nome);
+      occupa(riquadro(p.x, p.y - h, w, h + 2));
+      scrivi(c.nome, p.x, p.y, corpo, c.rango ? '' : 'font-weight="bold"');
+    };
+
+    if (nomi) {
+      t.citta.filter(c => !c.rango).forEach(nomina);
+      /** Nome disteso su un'area: cerca il punto con meno ostacoli fra le celle che `vale` accetta. */
+      const nomeAmpio = (nome, corpi, passo, vale, rif, attributi) => {
+        const testo = nome.toUpperCase();
+        let meglio = null;
+        for (const corpo of corpi) {
+          const spazio = corpo * (antica ? .22 : .32), w = larghezza(testo, corpo, spazio), h = corpo * .8;
+          for (let y = 50; y < H - 30; y += passo[1]) for (let x = 30; x < W - w - 30; x += passo[0]) {
+            const m = cella(x + w / 2, y - h / 2);
+            if (!vale(m) || !t.terra(m)) continue;
+            const k = costo(riquadro(x - 4, y - h - 2, w + 4, h + 6), i => !t.terra(i) ? 2.5 : (!vale(i) ? 1.6 : 0) + (peso[i] >= .7 ? 3 : 0)) + Math.hypot(x + w / 2 - rif.x, y - rif.y) / 900;
+            if (!meglio || k < meglio.k) meglio = {k, x, y, w, h, corpo, spazio};
+          }
+          if (meglio && meglio.k < .75) break;
+        }
+        if (!meglio || meglio.k === Infinity) return statistica.senzaPosto.push(nome);
+        const {x, y, w, h, corpo, spazio} = meglio;
+        occupa(riquadro(x - 4, y - h - 2, w + 4, h + 6));
+        scrivi(testo, x, y, corpo, `letter-spacing="${n1(spazio)}"${attributi}`);
+      };
+      const rosso = ` fill="${st.rosso}"`;
+      for (const c of t.continenti) {
+        const sue = new Set(c.celle), m = c.celle.reduce((a, i) => [a[0] + px(i) / c.celle.length, a[1] + py(i) / c.celle.length], [0, 0]);
+        nomeAmpio(c.nome, [27, 23, 19, 16], [8, 8], i => sue.has(i), {x: m[0], y: m[1]}, rosso);
+      }
+      t.stati.forEach((s, n) => nomeAmpio(s.nome, mondo ? [12, 10.5] : [25, 21, 17], mondo ? [8, 6] : [12, 10], i => t.stato[i] === n, s.capitale, mondo ? '' : rosso));
+      // catene montuose, lungo il fianco più libero
+      if (!mondo) for (const c of t.catene) {
+        let l = c.linea;
+        const inverti = l[0].x > l.at(-1).x;
+        if (inverti) l = [...l].reverse();
+        let meglio = null;
+        for (const corpo of [17, 14, 12]) {
+          const w = larghezza(c.nome, corpo, 1.5), passi = Math.ceil(w * 1.06 / 5);
+          for (let da = 0; da + Math.min(passi, l.length - 1) < l.length; da += 4) {
+            const a = l[da], b = l[Math.min(l.length - 1, da + passi)], d = Math.hypot(b.x - a.x, b.y - a.y), dir = [(b.x - a.x) / d, (b.y - a.y) / d];
+            const mezzo = l[Math.min(l.length - 1, da + Math.round(passi / 2))], freccia = (mezzo.x - (a.x + b.x) / 2) * -dir[1] + (mezzo.y - (a.y + b.y) / 2) * dir[0];
+            const cx = (a.x + b.x) / 2, cy = (a.y + b.y) / 2, arcuato = Math.max(-w * .16, Math.min(w * .16, freccia));
+            for (const scarto of [26, 33, 41, -28, -36, -46]) {
+              const q = scarto > 0 ? scarto + corpo * .7 : scarto, O = [cx - dir[1] * q, cy + dir[0] * q];
+              const g = arco([O[0] - dir[0] * w * .53, O[1] - dir[1] * w * .53], [O[0] - dir[1] * arcuato, O[1] + dir[0] * arcuato], [O[0] + dir[0] * w * .53, O[1] + dir[1] * w * .53]);
+              const k = costo(fascia(g, corpo), i => t.terra(i) ? 0 : .5) + Math.abs(dir[1]) * .15 + Math.abs(scarto) / 400;
+              if (!meglio || k < meglio.k) meglio = {k, g, corpo};
+            }
+          }
+          if (meglio && meglio.k < .8) break;
+        }
+        if (!meglio || meglio.k === Infinity) { statistica.senzaPosto.push(c.nome); continue; }
+        occupa(fascia(meglio.g, meglio.corpo));
+        scriviCurvo(c.nome, meglio.g, meglio.corpo, 1.5, 'font-style="italic"');
+      }
+      // centri abitati
+      t.citta.filter(c => c.rango).forEach(nomina);
+      // mari
+      const fatti = [];
+      t.mari.forEach((m, n) => {
+        const testo = antica ? m.toUpperCase() : m;
+        let meglio = null;
+        for (const corpo of mondo ? [24, 21, 18, 15, 12.5] : n ? [20, 17, 14] : [34, 29, 24, 20, 16]) {
+          const spazio = corpo * .18, w = larghezza(testo, corpo, spazio) * 1.04;
+          for (let y = 60; y < H - 40; y += 12) for (let x = 30; x < W - w - 30; x += 14) {
+            const g = arco([x, y], [x + w / 2, y - w * .05], [x + w, y]), k = costo(fascia(g, corpo), i => t.terra(i) ? 99 : Math.max(0, 1 - t.daTerra[i] / 40));
+            if (k < .35 && fatti.every(q => Math.hypot(x + w / 2 - q[0], y - q[1]) > (mondo ? 250 : 380)) && (!meglio || k < meglio.k)) meglio = {k, g, corpo, spazio};
+          }
+          if (meglio) break;
+        }
+        if (!meglio) return n || statistica.senzaPosto.push(m);
+        fatti.push(meglio.g[12]);
+        occupa(fascia(meglio.g, meglio.corpo));
+        scriviCurvo(testo, meglio.g, meglio.corpo, meglio.spazio, 'font-style="italic"');
+      });
+      // boschi e laghi
+      for (const b of t.boschi) {
+        const suoi = new Set(b.celle), [nome, resto] = b.nome.split(' di ');
+        let meglio = null;
+        for (const corpo of [15, 12.5]) for (const righe of [[b.nome], [nome, 'di ' + resto]]) {
+          const w = Math.max(...righe.map(x => larghezza(x, corpo, .5))), h = corpo * (righe.length * 1.05 - .2);
+          for (let n = 0; n < b.celle.length; n += 7) {
+            const x = px(b.celle[n]) - w / 2, y = py(b.celle[n]) - h / 2, k = costo(riquadro(x - 2, y - 2, w + 4, h + 5), i => suoi.has(i) ? -.25 : .5) + (15 - corpo) * .05;
+            if (!meglio || k < meglio.k) meglio = {k, x, y, w, h, corpo, righe};
+          }
+        }
+        if (!meglio || meglio.k === Infinity || meglio.k > 1.6) { statistica.senzaPosto.push(b.nome); continue; }
+        occupa(riquadro(meglio.x - 2, meglio.y - 2, meglio.w + 4, meglio.h + 5));
+        meglio.righe.forEach((riga, i) => scrivi(riga, meglio.x + meglio.w / 2, meglio.y + meglio.corpo * (.8 + i * 1.05), meglio.corpo, 'text-anchor="middle" font-style="italic" letter-spacing=".5"'));
+      }
+      for (const l of t.laghi) {
+        const w = larghezza(l.nome, 11), posti = [[l.x - w / 2, l.y + l.r + 9], [l.x - w / 2, l.y - l.r - 3], [l.x + l.r + 4, l.y + 4], [l.x - l.r - 4 - w, l.y + 4]].map(([x, y]) => ({x, y, k: costo(riquadro(x, y - 8, w, 10))})).sort((a, b) => a.k - b.k);
+        if (posti[0].k > 1.5) { statistica.senzaPosto.push(l.nome); continue; }
+        occupa(riquadro(posti[0].x, posti[0].y - 8, w, 10));
+        scrivi(l.nome, posti[0].x, posti[0].y, 11, 'font-style="italic"');
+      }
+      // fiumi
+      for (const f of t.fiumi.filter(f => f.nome)) {
+        const liscio = T.media(f.punti.map(p => [p[0], p[1]]), 12), corpo = 11.5, w = larghezza(f.nome, corpo, 1.5), n = Math.ceil(w * 1.1 / 4.6);
+        let meglio = null;
+        for (let da = 2; da + n < liscio.length; da += 3) {
+          let l = [liscio[da], liscio[da + (n >> 1)], liscio[da + n]];
+          if (l[0][0] > l[2][0]) l.reverse();
+          const d = Math.hypot(l[2][0] - l[0][0], l[2][1] - l[0][1]);
+          if (d < w * .98) continue;
+          const nx = (l[2][1] - l[0][1]) / d, ny = -(l[2][0] - l[0][0]) / d;
+          for (const q of [6, -15]) {
+            const g = arco(...l.map(p => [p[0] + nx * q, p[1] + ny * q])), k = costo(fascia(g, corpo)) + Math.abs(nx) * .2;
+            if (!meglio || k < meglio.k) meglio = {k, g};
+          }
+        }
+        if (!meglio || meglio.k > 1.2) { statistica.senzaPosto.push(f.nome); continue; }
+        occupa(fascia(meglio.g, corpo));
+        scriviCurvo(f.nome, meglio.g, corpo, 1.5, `font-style="italic"${antica ? ' fill="#3f5a66"' : ''}`);
+      }
+    }
+    if (nomi && mondo) {
+      // nomi dei circoli, sul mare e vicino al bordo; terre ignote sul ghiaccio australe
+      for (const [testo, lat] of [['Circolo boreale', 66.6], ['Tropico boreale', 23.4], ['Equatore', 0], ['Tropico australe', -23.4], ['Circolo australe', -66.6]]) {
+        const w = larghezza(testo, 9, .6), y = O.punto(lat * RAD, 0)[1] - 3, a = O.punto(lat * RAD, -Math.PI)[0];
+        let meglio = null;
+        for (let x = a + 24; x < W - a - w - 24; x += 6) {
+          const k = costo(riquadro(x, y - 7, w, 9), i => t.terra(i) ? 3 : 0) + Math.min(x - a, W - a - w - x) / 900;
+          if (!meglio || k < meglio.k) meglio = {k, x};
+        }
+        if (meglio && meglio.k < 1) { occupa(riquadro(meglio.x, y - 7, w, 9)); scrivi(testo, meglio.x, y, 9, 'font-style="italic" letter-spacing=".6"'); }
+      }
+      const testo = 'Terre incognite', w = larghezza(testo, 13, 3);
+      let meglio = null;
+      for (let y = O.cy + O.B - 26; y > O.cy + O.B - 60; y -= 4) for (let x = O.cx - O.B; x < O.cx + O.B - w; x += 10) {
+        const k = costo(riquadro(x, y - 11, w, 14), i => t.ghiacci[i] > 0 ? 0 : 3) + Math.abs(x + w / 2 - O.cx) / 2000;
+        if (k < .5 && (!meglio || k < meglio.k)) meglio = {k, x, y};
+      }
+      if (meglio) scrivi(testo, meglio.x, meglio.y, 13, 'font-style="italic" letter-spacing="3"');
+    }
+    const libero = (x, y) => !occupato[cella(x, y)];
+
+    /* ----- mare e coste ----- */
+    if (antica) {
+      const {x, y} = t.rosa;
+      if (mondo) sotto.push(`<path d="${ovale(0)}" fill="#cbc7a4"/>`);
+      let rombi = '';
+      for (let k = 0; k < 32; k++) { const a = k * Math.PI / 16; rombi += `M${n1(x)} ${n1(y)}L${n1(x + Math.cos(a) * 1600)} ${n1(y + Math.sin(a) * 1600)}`; }
+      if (!mondo) sotto.push(`<path d="${rombi}" stroke="${st.rosso}" stroke-width=".5" stroke-opacity=".28" fill="none"/>`);
+      // tratteggio orizzontale d'incisione lungo la costa
+      let tratti = '';
+      for (let Y = 2; Y < H; Y += 3.2) for (let X = 0, da = null; X <= W + 2; X += 2) {
+        const i = cella(X, Y), vicino = X <= W && !t.terra(i) && t.daTerra[i] < (11 + 9 * t.rumore(X / 26, Y / 9 + 200)) * sc;
+        if (vicino && da === null) da = X;
+        if (!vicino && da !== null) { if (X - da > 3) tratti += `M${n1(da - 3)} ${n1(Y + r.tra(-.3, .3))}H${n1(X + 1)}`; da = null; }
+      }
+      sotto.push(`<path d="${terra}" fill="none" stroke="#7d9a9a" stroke-width="${44 * sc}" stroke-opacity=".16"/><path d="${terra}" fill="none" stroke="#7d9a9a" stroke-width="${22 * sc}" stroke-opacity=".22"/><path d="${tratti}" stroke="${st.inchiostro}" stroke-width=".65" stroke-opacity=".75" fill="none"/>`);
+    } else for (const [d, s] of mondo ? [[10.5, .4], [6.8, .5], [3.5, .6]] : [[23, .45], [15.5, .55], [9.5, .65], [4.8, .8]]) sotto.push(`<path d="${terra}" fill="none" stroke="${st.inchiostro}" stroke-width="${d * 2 + s}" stroke-linejoin="round"/><path d="${terra}" fill="none" stroke="${st.mare}" stroke-width="${d * 2 - s}" stroke-linejoin="round"/>`);
+    sotto.push(`<path d="${terra}" fill="${st.carta}" stroke="${st.inchiostro}" stroke-width="${(antica ? 1.5 : 1.7) * (mondo ? .8 : 1)}" stroke-linejoin="round"/>`);
+
+    /* ----- confini ----- */
+    // con più di cinque stati due vicini non devono avere la stessa tinta
+    const tinte = t.stati.map((_, n) => n % 5);
+    if (mondo) {
+      const vicini = t.stati.map(() => new Set());
+      for (let i = 0; i < N; i++) for (const d of [1, 2, 3, t.NX, 2 * t.NX, 3 * t.NX]) { const a = t.stato[i], b = t.stato[i + d]; if (a >= 0 && b >= 0 && a !== b && t.terra(i) && t.terra(i + d)) { vicini[a].add(b); vicini[b].add(a); } }
+      const usi = [0, 0, 0, 0, 0];
+      tinte.forEach((_, n) => {
+        const scontri = k => [...vicini[n]].filter(v => v < n && tinte[v] === k).length;
+        tinte[n] = [0, 1, 2, 3, 4].sort((a, b) => scontri(a) - scontri(b) || usi[a] - usi[b])[0];
+        usi[tinte[n]]++;
+      });
+    }
+    if (antica) t.stati.forEach((s, n) => {
+      let c = Float32Array.from({length: N}, (_, i) => t.stato[i] === n ? .5 : -.5);
+      for (let k = 0; k < 2; k++) c = c.map((v, i) => i < t.NX || i >= N - t.NX ? v : (v * 2 + c[i - 1] + c[i + 1] + c[i - t.NX] + c[i + t.NX]) / 6);
+      const d = t.contorni(c).map(l => chiusa(ammorbidisci(l))).join(''), id = `stato-${n}`;
+      defs.push(`<clipPath id="${id}"><path d="${d}"/></clipPath>`);
+      const tinta = TINTE[tinte[n]];
+      sotto.push(`<g clip-path="url(#terra-${stile})"><g clip-path="url(#${id})"><path d="${d}" fill="${tinta}" fill-opacity=".1" stroke="${tinta}" stroke-width="${22 * sc}" stroke-opacity=".16"/><path d="${d}" fill="none" stroke="${tinta}" stroke-width="${9 * sc}" stroke-opacity=".3"/><path d="${terra}" fill="none" stroke="${tinta}" stroke-width="${10 * sc}" stroke-opacity=".28"/></g><path d="${d}" fill="none" stroke="${st.inchiostro}" stroke-width="1" stroke-dasharray="1.5 3.5" stroke-linecap="round"/></g>`);
+    });
+
+    if (mondo) {
+      const gelo = t.contorni(t.ghiacci).map(l => chiusa(ammorbidisci(l))).join('');
+      sotto.push(`<g clip-path="url(#terra-${stile})"><path d="${gelo}" fill="${antica ? '#efe9d6' : '#faf6ea'}" stroke="${st.inchiostro}" stroke-width=".7" stroke-dasharray="2 2.5"/></g>`, reticolo(st, antica));
+    }
+
+    /* ----- acque ----- */
+    let corsi = '';
+    for (const f of t.fiumi) {
+      const l = f.punti, grosso = p => Math.min(antica ? 4 : 3.4, .55 + Math.sqrt(p[2]) * .034), sin = [], des = [];
+      l.forEach((p, i) => {
+        const a = l[Math.max(0, i - 1)], b = l[Math.min(l.length - 1, i + 1)], m = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, g = grosso(p) * (mondo ? .7 : 1) / 2 * Math.min(1, .35 + (l.length - 1 - i) / 12);
+        sin.push([p[0] + (b[1] - a[1]) / m * g, p[1] - (b[0] - a[0]) / m * g]); des.push([p[0] - (b[1] - a[1]) / m * g, p[1] + (b[0] - a[0]) / m * g]);
+      });
+      corsi += chiusa([...sin, ...des.reverse()]);
+    }
+    sotto.push(`<g clip-path="url(#terra-${stile})"><path d="${corsi}" fill="${antica ? '#56737a' : st.inchiostro}"/></g>`);
+    for (const l of t.laghi) {
+      const d = chiusa(ammorbidisci(l.punti)), id = `lago-${n1(l.x)}-${n1(l.y)}-${stile}`;
+      let righe = '';
+      for (let y = l.y - l.r * 1.5; y < l.y + l.r * 1.5; y += 3) righe += `M${n1(l.x - l.r * 2)} ${n1(y)}H${n1(l.x + l.r * 2)}`;
+      defs.push(`<clipPath id="${id}"><path d="${d}"/></clipPath>`);
+      sotto.push(`<path d="${d}" fill="${antica ? '#b9c3ad' : st.mare}" stroke="${st.inchiostro}" stroke-width="1.3"/><path clip-path="url(#${id})" d="${righe}" stroke="${st.inchiostro}" stroke-width=".5" stroke-opacity=".7"/>`);
+    }
+
+    /* ----- strade ----- */
+    for (const l of t.strade) sotto.push(antica ? `<path d="${linea(l)}" fill="none" stroke="${st.strada}" stroke-width="1.1" stroke-dasharray="5 2.5"/>`
+      : `<path d="${linea(l)}" fill="none" stroke="${st.strada}" stroke-width="1.2" stroke-dasharray="6 3"/>`);
+
+    /* ----- rilievi e vegetazione: dall'alto in basso, chi sta davanti copre ----- */
+    const figure = [], monti = [];
+    const metti = (x, y, s) => {
+      const i = cella(x, y);
+      if (!t.terra(i) || t.daMare[i] < 7 || t.lago[i] || !libero(x, y) || !libero(x, y - s * .7) || !libero(x - s * .5, y) || !libero(x + s * .5, y)) return;
+      if (t.citta.some(c => Math.abs(c.x - x) < s * .7 + 5 && y > c.y - 6 && y - s < c.y + 4) || monti.some(m => Math.hypot(m[0] - x, (m[1] - y) * 1.5) < (m[2] + s) * .4)) return;
+      monti.push([x, y, s]);
+    };
+    const taglia = (antica ? 28 : 34) * sc;
+    for (const c of t.catene) for (const l of [c.linea, ...c.rami]) {
+      for (let i = 0; i < l.length; i += mondo ? 3 : 4) metti(l[i].x + r.tra(-2, 2), l[i].y + 9 * l[i].f + r.tra(-2, 2), taglia * l[i].f * r.tra(.9, 1.15));
+      for (let i = 1; i < l.length; i += mondo ? 2 : 3) for (const lato of [1, -1]) {
+        const d = taglia * l[i].f * r.tra(.5, .85) * lato;
+        if (r() < .7) metti(l[i].x - Math.sin(l[i].a) * d, l[i].y + 6 + Math.cos(l[i].a) * d, taglia * l[i].f * r.tra(.4, .62));
+      }
+    }
+    for (const [x, y, s] of monti) figure.push([y, (antica ? monteAntico : monteTolkien)(x, y, s, r)]);
+    const copre = (x, y) => monti.some(m => Math.abs(m[0] - x) < m[2] * .8 + 3 && y > m[1] - m[2] * 1.1 - 2 && y < m[1] + 5);
+    const passo = (antica ? 7.4 : 7) * (mondo ? .75 : 1);
+    for (let Y = 8; Y < H; Y += passo * .78) for (let X = 4 + (Math.round(Y / passo) % 2) * passo / 2; X < W; X += passo) {
+      const x = X + r.tra(-1.8, 1.8), y = Y + r.tra(-1.4, 1.4), i = cella(x, y);
+      if (t.bosco[i] && !t.fiume[i] && libero(x, y) && libero(x, y - 5) && !copre(x, y) && t.strade.every(l => l.every(p => Math.abs(p[0] - x) + Math.abs(p[1] - y + 3) > 6))) figure.push([y, albero(x, y, r.tra(7.5, 9.5) * (mondo ? .72 : 1), r, antica)]);
+    }
+    for (let Y = 14; Y < H; Y += 15) for (let X = 10; X < W; X += 24) {
+      const x = X + r.tra(-9, 9), y = Y + r.tra(-6, 6), s = r.tra(6, 9), i = cella(x, y);
+      if (t.colle(i) && r() < .62 && [-s, 0, s].every(d => libero(x + d, y) && libero(x + d, y - 6) && !t.fiume[cella(x + d, y)] && !copre(x + d, y) && !copre(x + d, y - 7))) figure.push([y, colle(x, y, s, r, antica)]);
+    }
+    let ciuffi = '';
+    for (let Y = 6; Y < H; Y += 7) for (let X = 6; X < W; X += 11) {
+      const x = X + r.tra(-3, 3), y = Y + r.tra(-1, 1), i = cella(x, y);
+      if (t.palude[i] && libero(x, y)) ciuffi += r() < .5 ? `M${n1(x - 4)} ${n1(y)}h8` : `M${n1(x - 3.5)} ${n1(y)}h7M${n1(x)} ${n1(y)}v-4.5M${n1(x - 1)} ${n1(y)}l-1.8-3.6M${n1(x + 1)} ${n1(y)}l1.8-3.6`;
+    }
+    if (ciuffi) figure.push([0, `<path class="o" d="${ciuffi}"/>`]);
+    figure.sort((a, b) => a[0] - b[0]);
+
+    /* ----- titolo, scala, cornice ----- */
+    const k = t.cartiglio, cx = k.x + k.w / 2, tit = t.titolo.toUpperCase(), corpoTit = Math.min(antica ? 31 : 36, 31 * 215 / larghezza(tit, 31, 4));
+    const scala = (y, lungo = 150) => `<g stroke="${st.inchiostro}" stroke-width=".8">${[0, 1, 2, 3].map(j => `<rect x="${n1(cx - lungo / 2 + j * lungo / 4)}" y="${y}" width="${lungo / 4}" height="4" fill="${j % 2 ? st.carta : st.inchiostro}"/>`).join('')}</g>${[0, 1, 2].map(j => `<text x="${n1(cx - lungo / 2 + j * lungo / 2)}" y="${y + 15}" font-size="10" text-anchor="middle">${j * 50}${j === 2 ? ' leghe' : ''}</text>`).join('')}`;
+    if (mondo) {
+      const corpo = Math.min(38, 38 * 400 / larghezza(tit, 38, 8)), sopraTit = antica ? 'Nuova descrizione di tutto il mondo di' : '';
+      sopra.push(`${sopraTit && `<text x="${cx}" y="58" font-size="15" font-style="italic" text-anchor="middle">${sopraTit}</text>`}<text x="${cx}" y="${antica ? 103 : 96}" font-size="${n1(corpo)}" letter-spacing="8" text-anchor="middle" fill="${st.rosso}">${esc(tit)}</text><path d="M${cx - 190} ${antica ? 122 : 116}H${cx - 14}M${cx + 14} ${antica ? 122 : 116}H${cx + 190}" stroke="${st.inchiostro}" stroke-width=".9"/><path d="M${cx} ${antica ? 117 : 111}l5 5-5 5-5-5z" fill="${st.rosso}"/>`, bordoOvale(st, antica), antica ? astri(st) : '');
+    } else if (antica) {
+      const a = k.x + 8, b = k.y + 8, w = k.w - 16, h = k.h - 16;
+      sopra.push(`<path d="M${a + 12} ${b}H${a + w - 12}q0 12 12 12V${b + h - 12}q-12 0-12 12H${a + 12}q0-12-12-12V${b + 12}q12 0 12-12Z" fill="#efdfb4" stroke="${st.inchiostro}" stroke-width="2"/><path d="M${a + 17} ${b + 5}H${a + w - 17}q2 10 12 12V${b + h - 17}q-10 2-12 12H${a + 17}q-2-10-12-12V${b + 17}q10-2 12-12Z" fill="none" stroke="${st.rosso}" stroke-width=".9"/>
+<text x="${cx}" y="${b + 24}" font-size="12" font-style="italic" text-anchor="middle">Nuova descrizione delle terre di</text><text x="${cx}" y="${b + 56}" font-size="${n1(corpoTit)}" letter-spacing="4" text-anchor="middle" fill="${st.rosso}">${esc(tit)}</text>${scala(b + 69)}`);
+    } else sopra.push(`<rect x="${k.x + 8}" y="${k.y + 8}" width="${k.w - 16}" height="${k.h - 16}" fill="${st.carta}" stroke="${st.inchiostro}" stroke-width="1.6"/><rect x="${k.x + 12}" y="${k.y + 12}" width="${k.w - 24}" height="${k.h - 24}" fill="none" stroke="${st.inchiostro}" stroke-width=".6"/>
+<text x="${cx}" y="${k.y + 56}" font-size="${n1(corpoTit)}" letter-spacing="4" text-anchor="middle" fill="${st.rosso}">${esc(tit)}</text><path d="M${cx - 70} ${k.y + 68}H${cx + 70}" stroke="${st.inchiostro}" stroke-width=".7"/>${scala(k.y + 80)}`);
+    sopra.push(rosa(t.rosa.x, t.rosa.y, t.rosa.r, st, antica));
+    if (antica) {
+      let posto = null;
+      for (let y = 70; y < H - 50; y += 14) for (let x = 60; x < W - 60; x += 14) {
+        const c = costo(riquadro(x - 30, y - 38, 58, 58), i => t.terra(i) ? 99 : 0), d = Math.min(t.daTerra[cella(x, y)], 120);
+        if (c < .05 && (!posto || d > posto.d)) posto = {x, y, d};
+      }
+      if (posto) sopra.push(nave(posto.x, posto.y, st));
+    }
+    let cornice;
+    if (antica) {
+      let tacche = '';
+      const q = (x, y, w, h, i) => { if (i % 2) tacche += `M${n1(x)} ${n1(y)}h${n1(w)}v${h}h${n1(-w)}z`; }, a = (W - 24) / 24, b = (H - 24) / 16;
+      for (let i = 0; i < 24; i++) { q(12 + i * a, 6, a, 6, i); q(12 + i * a, H - 12, a, 6, i + 1); }
+      let lati = '';
+      for (let i = 0; i < 16; i++) { if (i % 2) lati += `M6 ${n1(12 + i * b)}h6v${n1(b)}h-6z`; else lati += `M${W - 12} ${n1(12 + i * b)}h6v${n1(b)}h-6z`; }
+      cornice = `<path d="M0 0H${W}V${H}H0ZM12 12V${H - 12}H${W - 12}V12Z" fill="${st.carta}"/><path d="${tacche}${lati}" fill="${st.inchiostro}"/><path d="M6 6H${W - 6}V${H - 6}H6ZM12 12H${W - 12}V${H - 12}H12ZM17 17H${W - 17}V${H - 17}H17Z" fill="none" stroke="${st.inchiostro}" stroke-width="1"/>`;
+    } else cornice = `<path d="M0 0H${W}V${H}H0ZM12 12V${H - 12}H${W - 12}V12Z" fill="${st.carta}"/><path d="M12 12H${W - 12}V${H - 12}H12Z" fill="none" stroke="${st.inchiostro}" stroke-width="2"/><path d="M7 7H${W - 7}V${H - 7}H7Z" fill="none" stroke="${st.inchiostro}" stroke-width=".7"/>`;
+
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Mappa di ${esc(t.titolo)}, stile ${st.nome}" class="${stile}">
+<style>.${stile} text{font-family:${st.font};fill:${st.inchiostro};paint-order:stroke;stroke-linejoin:round}.${stile} text[fill="${st.rosso}"]{fill:${st.rosso}}.${stile} text[fill="#3f5a66"]{fill:#3f5a66}
+.${stile} .f path{stroke:${st.inchiostro};stroke-linecap:round;stroke-linejoin:round;fill:none}.${stile} .f .m{fill:${st.monte};stroke:none}.${stile} .f .t{stroke-width:${antica ? .9 : 1.05}}.${stile} .f .o{stroke-width:${antica ? .55 : .65}}.${stile} .f .a{fill:${antica ? '#a3a566' : st.monte};stroke-width:.75}.${stile} .f .w{fill:#7a5426;fill-opacity:.38;stroke:none}.${stile} .fuso{mix-blend-mode:multiply}</style>
+<defs><clipPath id="terra-${stile}"><path d="${terra}"/></clipPath><clipPath id="foglio-${stile}"><rect width="${W}" height="${H}"/></clipPath>
+<filter id="mano-${stile}" x="0" y="0" width="${W}" height="${H}" filterUnits="userSpaceOnUse"><feTurbulence type="fractalNoise" baseFrequency=".045" numOctaves="2" seed="4"/><feDisplacementMap in="SourceGraphic" scale="${st.ruvido * 2}" xChannelSelector="R" yChannelSelector="G"/></filter>
+<filter id="carta-${stile}" x="0" y="0" width="${W}" height="${H}" filterUnits="userSpaceOnUse"><feTurbulence type="fractalNoise" baseFrequency=".006 .008" numOctaves="5" seed="9" result="a"/><feColorMatrix in="a" values="0 0 0 0 .42  0 0 0 0 .27  0 0 0 0 .1  0 ${antica ? 3.2 : 2.2} 0 0 ${antica ? -1.25 : -.85}" result="b"/><feTurbulence type="fractalNoise" baseFrequency=".7" numOctaves="2" seed="2"/><feColorMatrix values="0 0 0 0 .35  0 0 0 0 .25  0 0 0 0 .12  0 0 .9 0 -.3" result="c"/><feMerge><feMergeNode in="b"/><feMergeNode in="c"/></feMerge></filter>
+<radialGradient id="bordo-${stile}" r=".72"><stop offset=".62" stop-color="#6b4217" stop-opacity="0"/><stop offset="1" stop-color="#6b4217" stop-opacity="${antica ? .42 : .14}"/></radialGradient>${defs.join('')}</defs>
+<g clip-path="url(#foglio-${stile})"><rect width="${W}" height="${H}" fill="${mondo ? st.carta : st.mare}"/><g filter="url(#mano-${stile})"${mondo ? ` clip-path="url(#ovale-${stile})"` : ''}>${sotto.join('\n')}<g class="f">${figure.map(f => f[1]).join('')}</g></g>
+<g>${t.citta.map(c => mondo ? `<g transform="translate(${n1(c.x)} ${n1(c.y)}) scale(.72) translate(${n1(-c.x)} ${n1(-c.y)})">${centro(c, st, antica)}</g>` : centro(c, st, antica)).join('')}</g>${sopra.join('\n')}<g>${scritte.join('\n')}</g>${cornice}
+<g class="fuso" pointer-events="none"><rect width="${W}" height="${H}" filter="url(#carta-${stile})" opacity="${st.macchia}"/><rect width="${W}" height="${H}" fill="url(#bordo-${stile})"/></g></g></svg>`;
+    return {svg, ...statistica, scritte: scritte.length, monti: monti.length, figure: figure.length};
+  }
+
+  return {disegna, STILI};
+})();

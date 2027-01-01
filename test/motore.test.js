@@ -1,0 +1,38 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {Terreno, MOTORE} from '../src/terreno.js';
+import {Disegno} from '../src/disegno.js';
+
+const FORME = Object.keys(Terreno.FORME);
+// Geografia di riferimento. Se cambia, lo stesso seme non dà più la stessa mappa: aumentare MOTORE e poi aggiornare.
+const IMPRONTE = {motore: 1, valori: {
+  costa: '8faa705f7c20', orientale: '1d56724d0636', continente: '25b59dacfee2', interno: 'fb528d160751', arcipelago: '2d9b9d58a350', planisfero: '68faf1a45c05',
+}};
+const impronta = t => createHash('sha1').update(JSON.stringify([t.titolo, t.citta.map(c => [c.nome, Math.round(c.x), Math.round(c.y), c.rango]),
+  t.catene.map(c => c.linea.length), t.fiumi.map(f => f.celle.length), t.stati.map(s => s.nome)])).digest('hex').slice(0, 12);
+
+test('la geografia di un seme non cambia senza cambiare MOTORE', () => {
+  assert.equal(MOTORE, IMPRONTE.motore);
+  assert.deepEqual(Object.fromEntries(FORME.map(f => [f, impronta(Terreno.crea({seme: 'orbis', forma: f}))])), IMPRONTE.valori);
+});
+
+test('senza nomi restano solo titolo e gradi', () => {
+  const t = Terreno.crea({seme: 'orbis'}), d = Disegno.disegna(t, 'tolkien', {nomi: false});
+  assert.equal(d.scritte, 0);
+  assert.ok(!d.svg.includes(t.citta[0].nome));
+});
+
+test('ovale di Ortelio: proiezione e inversa coincidono', () => {
+  for (let a = -1.5; a < 1.55; a += .25) for (let b = -3.1; b < 3.15; b += .31) {
+    const g = Terreno.Ovale.geo(...Terreno.Ovale.punto(a, b));
+    assert.ok(Math.abs(g[0] - a) < 1e-9 && Math.abs(g[1] - b) < 1e-9);
+  }
+});
+
+test('le due coste hanno il mare dal lato giusto', () => {
+  for (const seme of ['a', 'b', 'c']) for (const [forma, mare, terra] of [['costa', 30, 1170], ['orientale', 1170, 30]]) {
+    const t = Terreno.crea({seme, forma}), conta = x => Array.from({length: 80}, (_, k) => t.terra(t.cella(x, 20 + k * 10))).filter(Boolean).length;
+    assert.ok(conta(terra) > conta(mare) + 20, `${forma} ${seme}`);
+  }
+});
