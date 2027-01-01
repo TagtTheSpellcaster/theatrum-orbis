@@ -60,7 +60,9 @@ Le app dello stesso account condividono l'origine `*.github.io`, quindi anche lo
 | 0.2 | Nomi modificabili, città e scritte spostabili |
 | 0.3 | Formato dei dati stabile, documentato come contratto |
 | 0.4 | Città aggiunte, tolte e di importanza modificabile |
-| 0.5 | Correzioni dalle verifiche: Firefox, telefono, tastiera, contrasto |
+| 0.5 | Quantità d'acqua, formato versione 2 |
+| 0.6 | Stile fantascientifico, anche per il planisfero |
+| 0.7 | Correzioni dalle verifiche: Firefox, telefono, tastiera, contrasto |
 | 1.0 | Prima versione definitiva; da qui la geografia non cambia più senza un nuovo `MOTORE` |
 | Poi | Lettura delle schede di Orbis Fictus e assegnazione ai luoghi; integrazione in Orbis Fictus (modifica da fare in quel repository) |
 

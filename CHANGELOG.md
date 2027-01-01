@@ -1,5 +1,11 @@
 # Modifiche
 
+## 0.5.0 – 2027-01-01
+
+- Nuovo cursore «Acqua»: sotto il 5 emergono terre, sopra il mare le sommerge. Agli estremi ogni forma resta riconoscibile.
+- Con l'acqua a 5 le mappe sono quelle delle versioni precedenti.
+- Il formato passa alla versione 2, con il campo `acqua`. I file precedenti si aprono come prima; la 0.4 e le versioni più vecchie non aprono quelli nuovi.
+
 ## 0.4.0 – 2027-01-01
 
 - Si possono aggiungere città, con un clic sulla mappa o da tastiera. Nascono con un nome inventato, subito modificabile.

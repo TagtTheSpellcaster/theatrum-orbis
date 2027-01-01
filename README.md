@@ -7,7 +7,7 @@ Il nome viene dal *Theatrum Orbis Terrarum* di Abramo Ortelio (1570), da cui il 
 
 Apri `docs/index.html` nel browser. Non servono account né connessione.
 
-- **Mappa:** scegli forma, stile, monti e boschi. «Nuova mappa» cambia il seme; lo stesso seme, con le stesse scelte, ricrea la stessa mappa, in ogni browser.
+- **Mappa:** scegli forma, stile, monti, boschi e acqua. «Nuova mappa» cambia il seme; lo stesso seme, con le stesse scelte, ricrea la stessa mappa, in ogni browser.
 - **Zoom:** rotella o due dita per ingrandire, trascinamento per spostarsi. Da tastiera, sulla mappa: `+`, `-`, frecce, `0` per vederla intera.
 - **Nomi e posti:** scegli un elemento con un clic o dall'elenco «Elemento», poi trascinalo. Con un doppio clic ne scrivi il nome direttamente sulla mappa: `Invio` conferma, `Esc` rinuncia. Da tastiera: `Maiusc` e frecce per spostare, `Invio` per il nome, `Esc` per lasciare la scelta. Le strade seguono le città.
 - **Città:** «Aggiungi una città» la mette dove fai clic e ne apre il nome. Di ogni città si può cambiare l'importanza; «Togli la città», o `Canc`, la elimina, e dall'elenco delle città tolte si può rimettere.
@@ -17,7 +17,7 @@ Apri `docs/index.html` nel browser. Non servono account né connessione.
 
 ## Limiti
 
-- Le modifiche a mano valgono per una geografia: cambiando seme, forma, monti o boschi si perdono, dopo una conferma.
+- Le modifiche a mano valgono per una geografia: cambiando seme, forma, monti, boschi o acqua si perdono, dopo una conferma.
 - I confini degli stati non seguono le capitali spostate o tolte, e una città grande aggiunta a mano non crea uno stato.
 - Qualche nome può restare senza posto: è elencato accanto ai comandi e si mette sulla mappa a mano.
 - Nel planisfero una terra che tocca il bordo prosegue dall'altra parte, ma monti, fiumi e confini non combaciano.

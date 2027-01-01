@@ -78,7 +78,7 @@ const cursore = campo => {
   const valore = h('output', {}), barra = h('input', {type: 'range', min: 0, max: 10, oninput: () => { valore.textContent = barra.value; }, onchange: () => cambia({[campo]: +barra.value})});
   return {mostra: v => { barra.value = v; valore.textContent = v; }, riga: h('label', {}, h('span', {class: 'riga'}, T[campo], valore), barra)};
 };
-const montagne = cursore('montagne'), foreste = cursore('foreste');
+const montagne = cursore('montagne'), foreste = cursore('foreste'), acqua = cursore('acqua');
 const nomi = h('input', {type: 'checkbox', onchange: () => cambia({nomi: nomi.checked})});
 const senzaPosto = h('div', {hidden: true});
 const bottoneAnnulla = bottone(T.annulla, () => passo('annulla'));
@@ -102,7 +102,7 @@ function componiPagina() {
         h('fieldset', {}, h('legend', {}, T.stile), stili.map(s => s.riga)),
         h('label', {}, T.forma, forma), h('label', {}, T.seme, seme), h('p', {id: 'aiuto-seme', class: 'mut'}, T.semeAiuto),
         bottone(T.nuova, () => cambia({seme: semeACaso()}), {class: 'pri'}),
-        montagne.riga, foreste.riga, h('label', {class: 'spunta'}, nomi, T.nomi), pannello, senzaPosto),
+        montagne.riga, foreste.riga, acqua.riga, h('label', {class: 'spunta'}, nomi, T.nomi), pannello, senzaPosto),
       h('section', {id: 'tavola'}, riquadro, h('div', {id: 'zoom'},
         bottone('+', () => zoomAlCentro(1.5), {'aria-label': T.ingrandisci, title: T.ingrandisci}),
         bottone('−', () => zoomAlCentro(1 / 1.5), {'aria-label': T.rimpicciolisci, title: T.rimpicciolisci}),
@@ -376,12 +376,12 @@ function mostraComandi() {
   const mappa = storia.attuale;
   forma.value = mappa.forma; seme.value = mappa.seme; nomi.checked = mappa.nomi;
   for (const {scelta} of stili) scelta.checked = scelta.value === mappa.stile;
-  montagne.mostra(mappa.montagne); foreste.mostra(mappa.foreste);
+  montagne.mostra(mappa.montagne); foreste.mostra(mappa.foreste); acqua.mostra(mappa.acqua);
 }
 
 let turno = 0;
 async function aggiorna() {
-  const mappa = storia.attuale, mio = ++turno, {seme, forma, montagne, foreste} = mappa, chiave = JSON.stringify([seme, forma, montagne, foreste]);
+  const mappa = storia.attuale, mio = ++turno, {seme, forma, montagne, foreste, acqua} = mappa, chiave = JSON.stringify([seme, forma, montagne, foreste, acqua]);
   preferenza.scrivi('mappa', scriviMappa(mappa));
   mostraComandi();
   mostraStato();
@@ -392,7 +392,7 @@ async function aggiorna() {
   await new Promise(ok => setTimeout(ok, 30));
   if (mio !== turno) return;
   try {
-    if (chiave !== chiaveTerreno) { terreno = Terreno.crea({seme, forma, montagne, foreste}); chiaveTerreno = chiave; }
+    if (chiave !== chiaveTerreno) { terreno = Terreno.crea({seme, forma, montagne, foreste, acqua}); chiaveTerreno = chiave; }
     carta = Terreno.applica(terreno, mappa.modifiche);
     disegno = Disegno.disegna(carta, mappa.stile, {nomi: mappa.nomi});
     mostraDisegno(disegno.svg, mappa.stile);

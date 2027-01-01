@@ -7,12 +7,13 @@ Un file `.theatrum.json` è un oggetto JSON in UTF-8. Non contiene il disegno, m
 ```json
 {
   "formato": "theatrum-orbis",
-  "versioneFormato": 1,
+  "versioneFormato": 2,
   "motore": 1,
   "seme": "orbis",
   "forma": "costa",
   "montagne": 5,
   "foreste": 5,
+  "acqua": 5,
   "stile": "tolkien",
   "nomi": true,
   "modifiche": {
@@ -27,11 +28,11 @@ Un file `.theatrum.json` è un oggetto JSON in UTF-8. Non contiene il disegno, m
 | Campo | Tipo | Significato |
 |---|---|---|
 | `formato` | `"theatrum-orbis"` | Riconosce il file. Obbligatorio |
-| `versioneFormato` | intero, ora `1` | Versione di questo contratto. Obbligatorio |
+| `versioneFormato` | intero, ora `2` | Versione di questo contratto. Obbligatorio |
 | `motore` | intero positivo, ora `1` | Versione della geografia con cui la mappa è stata creata |
 | `seme` | testo, al massimo 40 caratteri | Distingue maiuscole, accenti e spazi |
 | `forma` | `costa`, `orientale`, `continente`, `interno`, `arcipelago`, `planisfero` | |
-| `montagne`, `foreste` | interi da 0 a 10 | |
+| `montagne`, `foreste`, `acqua` | interi da 0 a 10 | Con `acqua` a 5 la parte di mare la decide il seme |
 | `stile` | `tolkien`, `antica` | Cambia il disegno, non la geografia |
 | `nomi` | vero o falso | Mostra i nomi |
 | `modifiche` | oggetto, può mancare | Nomi e posti cambiati a mano |
@@ -62,8 +63,8 @@ Una modifica che non trova il suo elemento si conserva e l'app la elenca.
 
 ## Che cosa è garantito
 
-- **Stessa mappa.** `motore`, `seme`, `forma`, `montagne` e `foreste` determinano la geografia: posti, confini, fiumi e nomi originali. Il risultato è lo stesso in ogni browser.
-- **Chiavi fisse.** La chiave di un elemento non cambia quando cambiano il suo nome, il suo posto o lo stile, ed è unica nella mappa. Un luogo però può mancare, se l'autore toglie la città. Un'altra app può usarla per indicare un luogo. Vale finché non cambia uno dei cinque campi qui sopra.
+- **Stessa mappa.** `motore`, `seme`, `forma`, `montagne`, `foreste` e `acqua` determinano la geografia: posti, confini, fiumi e nomi originali. Il risultato è lo stesso in ogni browser.
+- **Chiavi fisse.** La chiave di un elemento non cambia quando cambiano il suo nome, il suo posto o lo stile, ed è unica nella mappa. Un luogo però può mancare, se l'autore toglie la città. Un'altra app può usarla per indicare un luogo. Vale finché non cambia uno dei sei campi qui sopra.
 - **Disegno libero.** L'aspetto (tratti, colori, posizione automatica delle scritte) può cambiare fra una versione e l'altra dell'app senza che cambi `motore`.
 
 Il seme da solo non basta: con un `motore` diverso la geografia può cambiare. L'app contiene solo il motore attuale: apre comunque il file e avvisa.
@@ -81,6 +82,11 @@ Il seme da solo non basta: con un `motore` diverso la geografia può cambiare. L
 - Un campo facoltativo nuovo, che le versioni precedenti possono ignorare e conservare, non aumenta `versioneFormato`.
 - Un campo tolto, rinominato, con un altro significato o con nuovi valori ammessi la aumenta. L'app continua a leggere le versioni precedenti.
 - Un'altra geografia a parità di scelte aumenta `motore`, non `versioneFormato`.
+
+### Versioni
+
+- **1** (app dalla 0.1 alla 0.4): senza `acqua`. Si legge come `acqua` a 5, senza segnalazione, e dà la stessa mappa di allora.
+- **2** (app dalla 0.5): aggiunge `acqua`. Un file aperto si salva sempre nella versione attuale.
 
 ## Uso da altre app
 

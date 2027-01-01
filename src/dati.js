@@ -3,16 +3,16 @@ import {Terreno, MOTORE} from './terreno.js';
 import {Disegno} from './disegno.js';
 
 export const FORMATO = 'theatrum-orbis';
-export const VERSIONE_FORMATO = 1;
+export const VERSIONE_FORMATO = 2;
 export const SEME_MASSIMO = 40;
 export const NOME_MASSIMO = 60;
 
 export const nuovaMappa = (scelte = {}) => ({
   formato: FORMATO, versioneFormato: VERSIONE_FORMATO, motore: MOTORE,
-  seme: 'orbis', forma: 'costa', montagne: 5, foreste: 5, stile: 'tolkien', nomi: true, modifiche: {}, ...scelte,
+  seme: 'orbis', forma: 'costa', montagne: 5, foreste: 5, acqua: 5, stile: 'tolkien', nomi: true, modifiche: {}, ...scelte,
 });
 
-export const cambiaGeografia = (mappa, scelte) => ['seme', 'forma', 'montagne', 'foreste'].some(k => k in scelte && scelte[k] !== mappa[k]);
+export const cambiaGeografia = (mappa, scelte) => ['seme', 'forma', 'montagne', 'foreste', 'acqua'].some(k => k in scelte && scelte[k] !== mappa[k]);
 
 /** Applica delle scelte. Con un'altra geografia le modifiche a mano non hanno più oggetto, e il motore è quello attuale. */
 export const conScelte = (mappa, scelte) => ({...mappa, ...scelte, ...(cambiaGeografia(mappa, scelte) && {motore: MOTORE, modifiche: {}})});
@@ -57,7 +57,7 @@ const REGOLE = {
   motore: v => Number.isInteger(v) && v > 0,
   seme: v => typeof v === 'string' && v.length <= SEME_MASSIMO,
   forma: v => Object.hasOwn(Terreno.FORME, v),
-  montagne: grado, foreste: grado,
+  montagne: grado, foreste: grado, acqua: grado,
   stile: v => Object.hasOwn(Disegno.STILI, v),
   nomi: v => typeof v === 'boolean',
 };
@@ -75,6 +75,9 @@ export function leggiMappa(testo) {
   if (dati.versioneFormato > VERSIONE_FORMATO) throw new ErroreFile('futuro');
   const base = nuovaMappa(), mappa = {...base, ...dati}, corretti = [];
   for (const [campo, valido] of Object.entries(REGOLE)) if (!valido(dati[campo])) { mappa[campo] = base[campo]; corretti.push(campo); }
+  mappa.versioneFormato = VERSIONE_FORMATO;
+  // la versione 1 non aveva l'acqua: vale 5, che lascia la geografia com'era
+  if (dati.versioneFormato < 2 && dati.acqua === undefined) corretti.splice(corretti.indexOf('acqua'), 1);
   const {modifiche, intere} = leggiModifiche(dati.modifiche);
   mappa.modifiche = modifiche;
   if (!intere) corretti.push('modifiche');

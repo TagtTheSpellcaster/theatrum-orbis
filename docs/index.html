@@ -4,7 +4,7 @@
 <html lang="it">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-gGz7Jz/LU8w7hHiDKTOvXfJJWsfhp5Z9y4p7kr5z5ZI='; style-src 'sha256-/EPCvWpB1hPHQAnXMY9mORw0nR4ItlMC3rh79QO1efc='; img-src data: blob:; worker-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-Oj48z3aOEO/ICtvlPWT1GX46qHC4vOd90nMbHOpmQ9k='; style-src 'sha256-/EPCvWpB1hPHQAnXMY9mORw0nR4ItlMC3rh79QO1efc='; img-src data: blob:; worker-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="referrer" content="no-referrer">
 <title>Theatrum Orbis</title>
@@ -87,7 +87,7 @@ footer{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 16px;pa
 <noscript>Theatrum Orbis richiede JavaScript.</noscript>
 <script type="module">
 // Testi dell'interfaccia. Quelli scritti sulla mappa stanno nel motore.
-const VERSIONE = '0.4.0';
+const VERSIONE = '0.5.0';
 
 const T = {
   app: 'Theatrum Orbis',
@@ -99,7 +99,7 @@ const T = {
   tema: {auto: 'Tema: automatico', chiaro: 'Tema: chiaro', scuro: 'Tema: scuro'},
   comandi: 'Comandi della mappa', forma: 'Forma', stile: 'Stile', seme: 'Seme', nuova: 'Nuova mappa',
   semeAiuto: 'Lo stesso seme, con le stesse scelte, ricrea la stessa mappa.',
-  montagne: 'Monti', foreste: 'Boschi', nomi: 'Mostra i nomi',
+  montagne: 'Monti', foreste: 'Boschi', acqua: 'Acqua', nomi: 'Mostra i nomi',
   stili: {tolkien: 'Tolkien', antica: 'Mappa antica'},
   mappa: 'Mappa. Più e meno per lo zoom, frecce per spostarsi, zero per vederla intera. Maiuscole e frecce spostano l’elemento scelto, Invio ne cambia il nome, Canc toglie una città.',
   elemento: 'Elemento', nessuno: 'Nessuno', elementoAiuto: 'Scegli un nome o una città dall’elenco o con un clic sulla mappa. Con un doppio clic cambi il nome.',
@@ -130,7 +130,7 @@ const T = {
     errori: {json: 'Il file non contiene dati leggibili.', formato: 'Il file non è una mappa di Theatrum Orbis.', futuro: 'Il file viene da una versione più recente dell’app. Aggiornala per aprirlo.'},
     corretti: campi => `Alcune scelte mancavano o non erano valide e hanno preso il valore predefinito: ${campi.join(', ')}. Il file non è stato modificato.`,
     motore: 'La mappa è stata creata con un’altra versione del motore: la geografia può essere diversa. Il file non è stato modificato.',
-    campi: {motore: 'versione del motore', seme: 'seme', forma: 'forma', montagne: 'monti', foreste: 'boschi', stile: 'stile', nomi: 'nomi', modifiche: 'modifiche a mano'},
+    campi: {motore: 'versione del motore', seme: 'seme', forma: 'forma', montagne: 'monti', foreste: 'boschi', acqua: 'acqua', stile: 'stile', nomi: 'nomi', modifiche: 'modifiche a mano'},
   },
 };
 
@@ -456,7 +456,17 @@ const Terreno = (() => {
     };
   }
 
-  function crea({seme = 'orbis', forma = 'costa', montagne = 5, foreste = 5} = {}) {
+  /* Parte di terre emerse con l'acqua a 0 e a 10: agli estremi ogni forma resta riconoscibile. Con l'acqua a 5 decide il seme. */
+  const TERRE = {costa: [.94, .22], orientale: [.94, .22], continente: [.84, .16], interno: [.93, .24], arcipelago: [.62, .12], planisfero: [.72, .1]};
+  /** Alza o abbassa le terre finché ne emerge la parte voluta. */
+  function allaga(campo, acqua, [secco, sommerso], conta) {
+    const valori = campo.filter((_, i) => conta(i)).sort(), ora = valori.reduce((s, v) => s + (v > 0), 0) / valori.length;
+    const voluta = acqua < 5 ? ora + Math.max(0, secco - ora) * (5 - acqua) / 5 : ora - Math.max(0, ora - sommerso) * (acqua - 5) / 5;
+    const livello = valori[Math.min(valori.length - 1, Math.floor(valori.length * (1 - voluta)))];
+    for (let i = 0; i < campo.length; i++) campo[i] -= livello;
+  }
+
+  function crea({seme = 'orbis', forma = 'costa', montagne = 5, foreste = 5, acqua = 5} = {}) {
     const caso = parte => creaCaso(`${seme}/${forma}/${parte}`);
     const rumore = creaRumore(caso('rumore')), dettaglio = creaRumore(caso('dettaglio'));
 
@@ -471,7 +481,7 @@ const Terreno = (() => {
       const x = px(i), y = py(i), g = Ovale.geo(x, y);
       if (Ovale.margine(x, y) < -30) { campo[i] = -.02; continue; } // oltre il bordo le terre proseguono un poco, nascoste
       ghiacci[i] = globo.ghiaccio(...g);
-      campo[i] = Math.max(ghiacci[i], globo.terre(...g) + .05 * dettaglio(x / 20, y / 20, 2));
+      campo[i] = globo.terre(...g) + .05 * dettaglio(x / 20, y / 20, 2);
     } else for (let i = 0; i < N; i++) {
       const u = px(i) / W, v = py(i) / H, X = px(i) / H, Y = v;
       const raggio = hypot(2 * u - 1, 2 * v - 1), e = forma === 'orientale' ? 1 - u : u; // e: distanza dal lato del mare
@@ -483,6 +493,8 @@ const Terreno = (() => {
       const dx = rumore(X * 2.5 + 40, Y * 2.5, 3) * .22, dy = rumore(X * 2.5, Y * 2.5 + 70, 3) * .22;
       campo[i] = s + .8 * rumore((X + dx) * f, (Y + dy) * f, 5) + .07 * dettaglio(X * 26, Y * 26, 2);
     }
+    if (acqua !== 5) allaga(campo, acqua, TERRE[forma], i => dentro(px(i), py(i)));
+    if (mondo) for (let i = 0; i < N; i++) if (Ovale.margine(px(i), py(i)) >= -30) campo[i] = Math.max(ghiacci[i], campo[i]);
     const nelBordo = g => g.some(i => !dentro(px(i), py(i)));
     for (const g of componenti(i => campo[i] > 0).gruppi) if (g.length < 14) for (const i of g) campo[i] = -.02;
     for (const g of componenti(i => campo[i] <= 0).gruppi) if (g.length < (mondo ? 160 : 500) && !(g.length > 120 && nelBordo(g))) for (const i of g) campo[i] = .02;
@@ -1344,16 +1356,16 @@ const Disegno = (() => {
 // Dati della mappa: lettura, controllo e scrittura del formato descritto in FORMATO.md. Non usa la pagina.
 
 const FORMATO = 'theatrum-orbis';
-const VERSIONE_FORMATO = 1;
+const VERSIONE_FORMATO = 2;
 const SEME_MASSIMO = 40;
 const NOME_MASSIMO = 60;
 
 const nuovaMappa = (scelte = {}) => ({
   formato: FORMATO, versioneFormato: VERSIONE_FORMATO, motore: MOTORE,
-  seme: 'orbis', forma: 'costa', montagne: 5, foreste: 5, stile: 'tolkien', nomi: true, modifiche: {}, ...scelte,
+  seme: 'orbis', forma: 'costa', montagne: 5, foreste: 5, acqua: 5, stile: 'tolkien', nomi: true, modifiche: {}, ...scelte,
 });
 
-const cambiaGeografia = (mappa, scelte) => ['seme', 'forma', 'montagne', 'foreste'].some(k => k in scelte && scelte[k] !== mappa[k]);
+const cambiaGeografia = (mappa, scelte) => ['seme', 'forma', 'montagne', 'foreste', 'acqua'].some(k => k in scelte && scelte[k] !== mappa[k]);
 
 /** Applica delle scelte. Con un'altra geografia le modifiche a mano non hanno più oggetto, e il motore è quello attuale. */
 const conScelte = (mappa, scelte) => ({...mappa, ...scelte, ...(cambiaGeografia(mappa, scelte) && {motore: MOTORE, modifiche: {}})});
@@ -1398,7 +1410,7 @@ const REGOLE = {
   motore: v => Number.isInteger(v) && v > 0,
   seme: v => typeof v === 'string' && v.length <= SEME_MASSIMO,
   forma: v => Object.hasOwn(Terreno.FORME, v),
-  montagne: grado, foreste: grado,
+  montagne: grado, foreste: grado, acqua: grado,
   stile: v => Object.hasOwn(Disegno.STILI, v),
   nomi: v => typeof v === 'boolean',
 };
@@ -1416,6 +1428,9 @@ function leggiMappa(testo) {
   if (dati.versioneFormato > VERSIONE_FORMATO) throw new ErroreFile('futuro');
   const base = nuovaMappa(), mappa = {...base, ...dati}, corretti = [];
   for (const [campo, valido] of Object.entries(REGOLE)) if (!valido(dati[campo])) { mappa[campo] = base[campo]; corretti.push(campo); }
+  mappa.versioneFormato = VERSIONE_FORMATO;
+  // la versione 1 non aveva l'acqua: vale 5, che lascia la geografia com'era
+  if (dati.versioneFormato < 2 && dati.acqua === undefined) corretti.splice(corretti.indexOf('acqua'), 1);
   const {modifiche, intere} = leggiModifiche(dati.modifiche);
   mappa.modifiche = modifiche;
   if (!intere) corretti.push('modifiche');
@@ -1542,7 +1557,7 @@ const cursore = campo => {
   const valore = h('output', {}), barra = h('input', {type: 'range', min: 0, max: 10, oninput: () => { valore.textContent = barra.value; }, onchange: () => cambia({[campo]: +barra.value})});
   return {mostra: v => { barra.value = v; valore.textContent = v; }, riga: h('label', {}, h('span', {class: 'riga'}, T[campo], valore), barra)};
 };
-const montagne = cursore('montagne'), foreste = cursore('foreste');
+const montagne = cursore('montagne'), foreste = cursore('foreste'), acqua = cursore('acqua');
 const nomi = h('input', {type: 'checkbox', onchange: () => cambia({nomi: nomi.checked})});
 const senzaPosto = h('div', {hidden: true});
 const bottoneAnnulla = bottone(T.annulla, () => passo('annulla'));
@@ -1566,7 +1581,7 @@ function componiPagina() {
         h('fieldset', {}, h('legend', {}, T.stile), stili.map(s => s.riga)),
         h('label', {}, T.forma, forma), h('label', {}, T.seme, seme), h('p', {id: 'aiuto-seme', class: 'mut'}, T.semeAiuto),
         bottone(T.nuova, () => cambia({seme: semeACaso()}), {class: 'pri'}),
-        montagne.riga, foreste.riga, h('label', {class: 'spunta'}, nomi, T.nomi), pannello, senzaPosto),
+        montagne.riga, foreste.riga, acqua.riga, h('label', {class: 'spunta'}, nomi, T.nomi), pannello, senzaPosto),
       h('section', {id: 'tavola'}, riquadro, h('div', {id: 'zoom'},
         bottone('+', () => zoomAlCentro(1.5), {'aria-label': T.ingrandisci, title: T.ingrandisci}),
         bottone('−', () => zoomAlCentro(1 / 1.5), {'aria-label': T.rimpicciolisci, title: T.rimpicciolisci}),
@@ -1840,12 +1855,12 @@ function mostraComandi() {
   const mappa = storia.attuale;
   forma.value = mappa.forma; seme.value = mappa.seme; nomi.checked = mappa.nomi;
   for (const {scelta} of stili) scelta.checked = scelta.value === mappa.stile;
-  montagne.mostra(mappa.montagne); foreste.mostra(mappa.foreste);
+  montagne.mostra(mappa.montagne); foreste.mostra(mappa.foreste); acqua.mostra(mappa.acqua);
 }
 
 let turno = 0;
 async function aggiorna() {
-  const mappa = storia.attuale, mio = ++turno, {seme, forma, montagne, foreste} = mappa, chiave = JSON.stringify([seme, forma, montagne, foreste]);
+  const mappa = storia.attuale, mio = ++turno, {seme, forma, montagne, foreste, acqua} = mappa, chiave = JSON.stringify([seme, forma, montagne, foreste, acqua]);
   preferenza.scrivi('mappa', scriviMappa(mappa));
   mostraComandi();
   mostraStato();
@@ -1856,7 +1871,7 @@ async function aggiorna() {
   await new Promise(ok => setTimeout(ok, 30));
   if (mio !== turno) return;
   try {
-    if (chiave !== chiaveTerreno) { terreno = Terreno.crea({seme, forma, montagne, foreste}); chiaveTerreno = chiave; }
+    if (chiave !== chiaveTerreno) { terreno = Terreno.crea({seme, forma, montagne, foreste, acqua}); chiaveTerreno = chiave; }
     carta = Terreno.applica(terreno, mappa.modifiche);
     disegno = Disegno.disegna(carta, mappa.stile, {nomi: mappa.nomi});
     mostraDisegno(disegno.svg, mappa.stile);

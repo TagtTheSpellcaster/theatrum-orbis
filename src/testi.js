@@ -11,7 +11,7 @@ export const T = {
   tema: {auto: 'Tema: automatico', chiaro: 'Tema: chiaro', scuro: 'Tema: scuro'},
   comandi: 'Comandi della mappa', forma: 'Forma', stile: 'Stile', seme: 'Seme', nuova: 'Nuova mappa',
   semeAiuto: 'Lo stesso seme, con le stesse scelte, ricrea la stessa mappa.',
-  montagne: 'Monti', foreste: 'Boschi', nomi: 'Mostra i nomi',
+  montagne: 'Monti', foreste: 'Boschi', acqua: 'Acqua', nomi: 'Mostra i nomi',
   stili: {tolkien: 'Tolkien', antica: 'Mappa antica'},
   mappa: 'Mappa. Più e meno per lo zoom, frecce per spostarsi, zero per vederla intera. Maiuscole e frecce spostano l’elemento scelto, Invio ne cambia il nome, Canc toglie una città.',
   elemento: 'Elemento', nessuno: 'Nessuno', elementoAiuto: 'Scegli un nome o una città dall’elenco o con un clic sulla mappa. Con un doppio clic cambi il nome.',
@@ -42,6 +42,6 @@ export const T = {
     errori: {json: 'Il file non contiene dati leggibili.', formato: 'Il file non è una mappa di Theatrum Orbis.', futuro: 'Il file viene da una versione più recente dell’app. Aggiornala per aprirlo.'},
     corretti: campi => `Alcune scelte mancavano o non erano valide e hanno preso il valore predefinito: ${campi.join(', ')}. Il file non è stato modificato.`,
     motore: 'La mappa è stata creata con un’altra versione del motore: la geografia può essere diversa. Il file non è stato modificato.',
-    campi: {motore: 'versione del motore', seme: 'seme', forma: 'forma', montagne: 'monti', foreste: 'boschi', stile: 'stile', nomi: 'nomi', modifiche: 'modifiche a mano'},
+    campi: {motore: 'versione del motore', seme: 'seme', forma: 'forma', montagne: 'monti', foreste: 'boschi', acqua: 'acqua', stile: 'stile', nomi: 'nomi', modifiche: 'modifiche a mano'},
   },
 };

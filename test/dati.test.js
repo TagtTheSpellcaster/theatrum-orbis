@@ -15,9 +15,9 @@ test('i campi sconosciuti si conservano', () => {
 });
 
 test('valori mancanti o sbagliati: predefiniti e segnalati', () => {
-  const {mappa, corretti} = leggiMappa(JSON.stringify({formato: 'theatrum-orbis', versioneFormato: 1, seme: 3, forma: 'constructor', montagne: 11, foreste: 2.5, stile: '__proto__'}));
+  const {mappa, corretti} = leggiMappa(JSON.stringify({formato: 'theatrum-orbis', versioneFormato: 1, seme: 3, forma: 'constructor', montagne: 11, foreste: 2.5, acqua: -1, stile: '__proto__'}));
   assert.deepEqual(mappa, nuovaMappa());
-  assert.deepEqual(corretti, ['motore', 'seme', 'forma', 'montagne', 'foreste', 'stile', 'nomi']);
+  assert.deepEqual(corretti, ['motore', 'seme', 'forma', 'montagne', 'foreste', 'acqua', 'stile', 'nomi']);
   for (const c of corretti) assert.ok(T.file.campi[c], c);
 });
 
@@ -25,7 +25,7 @@ test('file non validi: un errore con la sua spiegazione', () => {
   const prova = (testo, codice) => { assert.throws(() => leggiMappa(testo), {codice}); assert.ok(T.file.errori[codice]); };
   prova('', 'json'); prova('{', 'json');
   for (const t of ['null', '3', '[]', '{}', '{"formato":"orbis-fictus"}', '{"formato":"theatrum-orbis"}']) prova(t, 'formato');
-  prova('{"formato":"theatrum-orbis","versioneFormato":2}', 'futuro');
+  prova('{"formato":"theatrum-orbis","versioneFormato":3}', 'futuro');
 });
 
 test('motore diverso: il file si apre e l’app avvisa', () => {
@@ -47,8 +47,10 @@ test('modifiche a mano: si aggiungono, si tolgono e si rileggono', () => {
 });
 
 test('un file della 0.1 si apre senza segnalazioni', () => {
-  const {modifiche, ...vecchia} = nuovaMappa();
+  const {modifiche, acqua, ...vecchia} = nuovaMappa({versioneFormato: 1});
   assert.deepEqual(leggiMappa(scriviMappa(vecchia)), {mappa: nuovaMappa(), corretti: [], altroMotore: false});
+  assert.deepEqual(leggiMappa(scriviMappa({...vecchia, versioneFormato: 2})).corretti, ['acqua']);
+  assert.deepEqual(conScelte(conModifica(nuovaMappa(), 'citta/A', {nome: 'B'}), {acqua: 6}).modifiche, {});
 });
 
 test('modifiche rovinate: si tiene il resto e si segnala', () => {

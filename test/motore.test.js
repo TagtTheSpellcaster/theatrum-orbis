@@ -41,3 +41,11 @@ test('le due coste hanno il mare dal lato giusto', () => {
     assert.ok(conta(terra) > conta(mare) + 20, `${forma} ${seme}`);
   }
 });
+
+test('più acqua, meno terra: ogni forma resta abitabile', () => {
+  for (const forma of ['continente', 'planisfero']) {
+    const mappe = [0, 3, 5, 7, 10].map(acqua => Terreno.crea({seme: 'acqua', forma, acqua})), terre = mappe.map(t => Array.from({length: t.N}, (_, i) => t.terra(i) && t.dentro(t.px(i), t.py(i))).filter(Boolean).length);
+    for (let k = 1; k < terre.length; k++) assert.ok(terre[k] < terre[k - 1], `${forma} ${terre}`);
+    for (const t of mappe) assert.ok(t.citta.length > 10 && t.stati.length > 2);
+  }
+});

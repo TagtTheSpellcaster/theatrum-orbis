@@ -247,7 +247,17 @@ export const Terreno = (() => {
     };
   }
 
-  function crea({seme = 'orbis', forma = 'costa', montagne = 5, foreste = 5} = {}) {
+  /* Parte di terre emerse con l'acqua a 0 e a 10: agli estremi ogni forma resta riconoscibile. Con l'acqua a 5 decide il seme. */
+  const TERRE = {costa: [.94, .22], orientale: [.94, .22], continente: [.84, .16], interno: [.93, .24], arcipelago: [.62, .12], planisfero: [.72, .1]};
+  /** Alza o abbassa le terre finché ne emerge la parte voluta. */
+  function allaga(campo, acqua, [secco, sommerso], conta) {
+    const valori = campo.filter((_, i) => conta(i)).sort(), ora = valori.reduce((s, v) => s + (v > 0), 0) / valori.length;
+    const voluta = acqua < 5 ? ora + Math.max(0, secco - ora) * (5 - acqua) / 5 : ora - Math.max(0, ora - sommerso) * (acqua - 5) / 5;
+    const livello = valori[Math.min(valori.length - 1, Math.floor(valori.length * (1 - voluta)))];
+    for (let i = 0; i < campo.length; i++) campo[i] -= livello;
+  }
+
+  function crea({seme = 'orbis', forma = 'costa', montagne = 5, foreste = 5, acqua = 5} = {}) {
     const caso = parte => creaCaso(`${seme}/${forma}/${parte}`);
     const rumore = creaRumore(caso('rumore')), dettaglio = creaRumore(caso('dettaglio'));
 
@@ -262,7 +272,7 @@ export const Terreno = (() => {
       const x = px(i), y = py(i), g = Ovale.geo(x, y);
       if (Ovale.margine(x, y) < -30) { campo[i] = -.02; continue; } // oltre il bordo le terre proseguono un poco, nascoste
       ghiacci[i] = globo.ghiaccio(...g);
-      campo[i] = Math.max(ghiacci[i], globo.terre(...g) + .05 * dettaglio(x / 20, y / 20, 2));
+      campo[i] = globo.terre(...g) + .05 * dettaglio(x / 20, y / 20, 2);
     } else for (let i = 0; i < N; i++) {
       const u = px(i) / W, v = py(i) / H, X = px(i) / H, Y = v;
       const raggio = hypot(2 * u - 1, 2 * v - 1), e = forma === 'orientale' ? 1 - u : u; // e: distanza dal lato del mare
@@ -274,6 +284,8 @@ export const Terreno = (() => {
       const dx = rumore(X * 2.5 + 40, Y * 2.5, 3) * .22, dy = rumore(X * 2.5, Y * 2.5 + 70, 3) * .22;
       campo[i] = s + .8 * rumore((X + dx) * f, (Y + dy) * f, 5) + .07 * dettaglio(X * 26, Y * 26, 2);
     }
+    if (acqua !== 5) allaga(campo, acqua, TERRE[forma], i => dentro(px(i), py(i)));
+    if (mondo) for (let i = 0; i < N; i++) if (Ovale.margine(px(i), py(i)) >= -30) campo[i] = Math.max(ghiacci[i], campo[i]);
     const nelBordo = g => g.some(i => !dentro(px(i), py(i)));
     for (const g of componenti(i => campo[i] > 0).gruppi) if (g.length < 14) for (const i of g) campo[i] = -.02;
     for (const g of componenti(i => campo[i] <= 0).gruppi) if (g.length < (mondo ? 160 : 500) && !(g.length > 120 && nelBordo(g))) for (const i of g) campo[i] = .02;
